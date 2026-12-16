@@ -7,13 +7,14 @@ let themeFrame=0;
 function apply(){const now=new Date(),m=now.getHours()*60+now.getMinutes(),a=mins(cfg.start),b=mins(cfg.end),light=a<b?m>=a&&m<b:m>=a||m<b;const root=document.documentElement,next=(cfg.mode==='dark'||(cfg.mode==='system'&&media.matches)||(cfg.mode==='schedule'&&!light))?'dark':'light';if(root.dataset.theme!==next){root.classList.add('theme-switching');root.dataset.theme=next;cancelAnimationFrame(themeFrame);themeFrame=requestAnimationFrame(()=>{themeFrame=requestAnimationFrame(()=>root.classList.remove('theme-switching'));});}$('schedule').hidden=cfg.mode!=='schedule';}
 function save(){try{localStorage.setItem('bridge-theme',JSON.stringify(cfg));$('theme-status').textContent='Настройки сохранены.';}catch{$('theme-status').textContent='Настройки действуют до закрытия вкладки.';}apply();}
 $('mode').value=cfg.mode;$('start').value=cfg.start;$('end').value=cfg.end;
-$('mode').onchange=()=>{cfg.mode=$('mode').value;save();};$('theme').onclick=()=>{cfg.mode=document.documentElement.dataset.theme==='dark'?'light':'dark';$('mode').value=cfg.mode;save();};$('save-schedule').onclick=()=>{const a=$('start').value,b=$('end').value;if(mins(a)===null||mins(b)===null||a===b){$('theme-status').textContent='Укажите два разных времени.';return;}cfg={mode:'schedule',start:a,end:b};save();};media.addEventListener('change',apply);setInterval(apply,15000);apply();
+$('mode').onchange=()=>{cfg.mode=$('mode').value;save();};$('theme').onclick=()=>{cfg.mode=document.documentElement.dataset.theme==='dark'?'light':'dark';$('mode').value=cfg.mode;save();};function validateSchedule(){const a=$('start').value,b=$('end').value,equal=a===b,invalidA=mins(a)===null||equal,invalidB=mins(b)===null||equal;const valid=!invalidA&&!invalidB;$('start').setAttribute('aria-invalid',String(invalidA));$('end').setAttribute('aria-invalid',String(invalidB));$('save-schedule').disabled=!valid;$('theme-status').classList.toggle('invalid',!valid);$('theme-status').textContent=valid?'':'Укажите два разных времени в формате ЧЧ:ММ.';return valid;}
+$('start').addEventListener('input',validateSchedule);$('end').addEventListener('input',validateSchedule);validateSchedule();$('save-schedule').onclick=()=>{if(!validateSchedule())return;cfg={mode:'schedule',start:$('start').value,end:$('end').value};save();};media.addEventListener('change',apply);setInterval(apply,15000);apply();
 function navigate(name,focus=false){tabs.forEach(t=>{const selected=t===name;$(t).hidden=!selected;$('tab-'+t).setAttribute('aria-selected',String(selected));$('tab-'+t).tabIndex=selected?0:-1;});if(focus)$('tab-'+name).focus();}
 tabs.forEach((name,i)=>{const t=$('tab-'+name);t.onclick=()=>navigate(name);t.onkeydown=e=>{let n;if(e.key==='ArrowRight')n=(i+1)%tabs.length;else if(e.key==='ArrowLeft')n=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')n=0;else if(e.key==='End')n=tabs.length-1;else return;e.preventDefault();navigate(tabs[n],true);};});
-function drawEvents(){$('events').replaceChildren();for(const line of events.length?events:['Событий пока нет.']){const li=document.createElement('li');li.textContent=line;$('events').append(li);}}
-function log(text){events.unshift(new Date().toLocaleTimeString('ru-RU')+' — '+text);events=events.slice(0,30);drawEvents();}$('clear-history').onclick=()=>{events=[];drawEvents();};
+function drawEvents(){$('events').replaceChildren();$('events').hidden=!events.length;$('empty-events').hidden=!!events.length;for(const item of events){const li=document.createElement('li'),time=document.createElement('time'),label=document.createElement('span');time.textContent=item.time;label.textContent=item.text;li.append(time,label);$('events').append(li);}}
+function log(text){events.unshift({time:new Date().toLocaleTimeString('ru-RU',{hour12:false}),text});events=events.slice(0,30);drawEvents();}$('clear-history').onclick=()=>{events=[];drawEvents();};
 // Session state is authoritative; old network responses cannot revive a stopped UI.
-function setCoreState(state){$('connection-hero').dataset.state=state;}
+function setCoreState(state){$('connection-hero').dataset.state=state;$('status').dataset.state=state;}
 function display(data){
   setCoreState(data?'connected':'idle');
   $('headline').textContent=data?'Связь установлена':'Ожидание связи';
@@ -35,7 +36,13 @@ function invalidate(){
 function disconnect(message,event){
   invalidate();token='';deadline=0;wallDeadline=0;$('token').value='';
   display(null);$('remaining').textContent='—';$('lease-progress').value=0;
-  $('status').textContent=message;if(event)log(event);if(event==='Ошибка подключения'||event==='Отзыв не подтверждён')setCoreState('error');controls();
+  $('status').textContent=message;if(event)log(event);
+  const state=event==='Ошибка подключения'||event==='Отзыв не подтверждён'?'error':event==='Сессия отозвана'?'revoked':event==='Срок сессии истёк'?'expired':event==='Локальное отключение'?'disconnected':'idle';
+  setCoreState(state);
+  const labels={error:['Ошибка подключения','Требуется действие'],revoked:['Доступ отозван','Сессия закрыта'],expired:['Срок сессии истёк','Нужен новый токен'],disconnected:['Локально отключено','Доступ не отозван']};
+  if(labels[state]){ $('headline').textContent=labels[state][0];$('connection').textContent=labels[state][1];}
+  if(event==='Отзыв не подтверждён'){$('headline').textContent='Отзыв не подтверждён';$('connection').textContent='Проверьте доступ';}
+  controls();
 }
 function expired(){
   return !!deadline && Math.min(deadline-performance.now(),wallDeadline-Date.now())<=0;
@@ -81,7 +88,7 @@ async function refresh(quiet=false){
     display(data);$('status').textContent='Проверка успешна. Только чтение.';
     if(!quiet)log('Связь проверена');
   }catch(e){
-    if(id===generation)disconnect('Ошибка подключения: '+e.message,'Ошибка подключения');
+    if(id===generation){const message=e.message==='HTTP 401'?'Токен недействителен или истёк. Получите новый токен. (HTTP 401)':e.name==='AbortError'?'Сервер не ответил вовремя. Проверьте локальную связь.':'Не удалось проверить связь. Проверьте локальный сервер.';disconnect(message,'Ошибка подключения');}
   }finally{
     if(id===generation){active=null;phase='idle';controls();tick();}
   }
