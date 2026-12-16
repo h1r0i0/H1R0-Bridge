@@ -62,8 +62,17 @@ internal static class Program
             Snapshot("desktop-schedule");
             Click(Btn("Тёмная"));
             Click(Desc<Button>(scroll).Single(b=>Equals(b.Content,"Диагностика")&&b.Tag==null));
+            WaitUntil(w,()=>Status("ToolStatus").Contains("Архитектура"),"diagnostic queue completion");
             Check(Status("ToolStatus").Contains("Архитектура")&&Status("ToolStatus").Contains("процессоров"),"actual local system diagnostics");
             Snapshot("desktop-diagnostics",true);
+            var diagnosticButton=Desc<Button>(scroll).Single(b=>Equals(b.Content,"Диагностика")&&b.Tag==null);
+            // Raise without pumping to keep the async completion on the dispatcher queue.
+            diagnosticButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,diagnosticButton));
+            var stopButton=Btn("Остановить всё");
+            stopButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,stopButton));
+            WaitUntil(w,()=> !(bool)typeof(MainWindow).GetField("diagnosticBusy",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(w)!,"stopped diagnostics settled");
+            Check(Status("ToolStatus").Contains("остановлена"),"stop status survives queued diagnostic completion");
+            Snapshot("desktop-diagnostic-stop",true);
             Named<ComboBox>("CaptureScope").SelectedIndex=1;Pump(w);
             Check(Named<ComboBox>("CaptureScope").SelectedIndex==1,"capture scope UI selected");
             Named<CheckBox>("GamingCheck").IsChecked=true;Pump(w);
@@ -83,6 +92,12 @@ internal static class Program
             return 0;
         }catch(Exception e){Console.Error.WriteLine(e);return 1;}
         finally{w?.Close();app.Shutdown();}
+    }
+    static void WaitUntil(Window w,Func<bool> condition,string name)
+    {
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        while(!condition()&&clock.Elapsed<TimeSpan.FromSeconds(5)){Pump(w);System.Threading.Thread.Sleep(5);}
+        if(!condition())throw new TimeoutException(name);
     }
     static void Pump(Window w){w.UpdateLayout();w.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);w.UpdateLayout();}
 }
