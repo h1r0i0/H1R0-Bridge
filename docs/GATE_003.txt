@@ -1,0 +1,13 @@
+0.1 | plus-windows | blocked
+0.1 | core-permissions | implemented
+0.2 | chord-core | implemented
+0.2 | hotkey-native | pending
+0.2 | screen-local | implemented
+0.2 | screen-control | pending
+0.3 | file-metadata | implemented
+0.3 | files-terminal-adb | pending
+0.4 | theme-source | implemented
+0.4 | ui-acceptance | pending
+0.5 | iphone-network | blocked
+0.5 | remote-control | pending
+Target 0.5: NOT READY

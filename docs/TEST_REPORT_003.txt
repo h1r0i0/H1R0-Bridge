@@ -1,0 +1,33 @@
+test_initialization_and_list (test_probe.ProbeTests.test_initialization_and_list) ... ok
+test_initialization_required (test_probe.ProbeTests.test_initialization_required) ... ok
+test_invalid_json_recovery (test_probe.ProbeTests.test_invalid_json_recovery) ... ok
+test_manifest (test_probe.ProbeTests.test_manifest) ... ok
+test_no_arguments (test_probe.ProbeTests.test_no_arguments) ... ok
+test_ping (test_probe.ProbeTests.test_ping) ... ok
+test_system_minimal (test_probe.ProbeTests.test_system_minimal) ... ok
+test_unknown_method (test_probe.ProbeTests.test_unknown_method) ... ok
+test_unknown_tool_denied (test_probe.ProbeTests.test_unknown_tool_denied) ... ok
+test_blocked (test_release_gate.GateTests.test_blocked) ... ok
+test_missing_evidence (test_release_gate.GateTests.test_missing_evidence) ... ok
+test_no_skipping (test_release_gate.GateTests.test_no_skipping) ... ok
+test_pass_evidence (test_release_gate.GateTests.test_pass_evidence) ... ok
+test_real_gate_fails (test_release_gate.GateTests.test_real_gate_fails) ... ok
+test_scope (test_release_gate.GateTests.test_scope) ... ok
+test_csp (test_remote.RemoteTests.test_csp) ... ok
+test_denies_unauthenticated (test_remote.RemoteTests.test_denies_unauthenticated) ... ok
+test_denies_wrong_token (test_remote.RemoteTests.test_denies_wrong_token) ... ok
+test_expiry (test_remote.RemoteTests.test_expiry) ... ok
+test_host_rebinding (test_remote.RemoteTests.test_host_rebinding) ... ok
+test_no_command_endpoint (test_remote.RemoteTests.test_no_command_endpoint) ... ok
+test_no_traversal (test_remote.RemoteTests.test_no_traversal) ... ok
+test_origin (test_remote.RemoteTests.test_origin) ... ok
+test_revocation (test_remote.RemoteTests.test_revocation) ... ok
+test_status (test_remote.RemoteTests.test_status) ... ok
+test_unauthorized_cannot_revoke (test_remote.RemoteTests.test_unauthorized_cannot_revoke) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 7.075s
+
+OK
+
+Environment: Linux; Python tests only. C# and WPF not built; CI not run. No Windows, ChatGPT Plus or iPhone acceptance test.

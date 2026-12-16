@@ -1,0 +1,201 @@
+{
+  "target": "1.0",
+  "milestones": [
+    {
+      "id": "0.1",
+      "name": "Интеграция и безопасное ядро",
+      "criteria": [
+        {
+          "id": "probe-local",
+          "state": "verified",
+          "evidence": "docs/TEST_REPORT_003.txt"
+        },
+        {
+          "id": "plus-windows",
+          "state": "blocked",
+          "reason": "Реальный вызов ChatGPT Plus на Windows не проверен"
+        },
+        {
+          "id": "core-permissions",
+          "state": "implemented",
+          "reason": "Исходники SessionGate; тесты C# не запущены"
+        }
+      ]
+    },
+    {
+      "id": "0.2",
+      "name": "Экран и бинды",
+      "criteria": [
+        {
+          "id": "chord-core",
+          "state": "implemented",
+          "reason": "Комбинации мыши и клавиатуры на уровне логики; C# не собран"
+        },
+        {
+          "id": "hotkey-native",
+          "state": "implemented",
+          "reason": "Нативный наблюдатель Raw Input и запись сочетаний; без подавления кликов, сборка/проверка Windows не проведены"
+        },
+        {
+          "id": "screen-local",
+          "state": "implemented",
+          "reason": "Ручной захват основного экрана; не проверен на Windows"
+        },
+        {
+          "id": "screen-control",
+          "state": "pending",
+          "reason": "Мультимонитор, управление, проверка физического ввода"
+        }
+      ]
+    },
+    {
+      "id": "0.3",
+      "name": "Файлы, диагностика, ADB",
+      "criteria": [
+        {
+          "id": "file-metadata",
+          "state": "implemented",
+          "reason": "Локальный выбор файла и чтение свойств, не собран"
+        },
+        {
+          "id": "files-terminal-adb",
+          "state": "pending",
+          "reason": "Безопасные операции файлов, терминала и ADB"
+        }
+      ]
+    },
+    {
+      "id": "0.4",
+      "name": "Интерфейс Aura Nexus",
+      "criteria": [
+        {
+          "id": "theme-source",
+          "state": "implemented",
+          "reason": "WPF исходники четырех тем; Windows не проверена"
+        },
+        {
+          "id": "ui-acceptance",
+          "state": "pending",
+          "reason": "Полный интерфейс, доступность, замеры"
+        }
+      ]
+    },
+    {
+      "id": "0.5",
+      "name": "Мобильный доступ",
+      "criteria": [
+        {
+          "id": "remote-loopback",
+          "state": "verified",
+          "evidence": "docs/TEST_REPORT_003.txt"
+        },
+        {
+          "id": "iphone-network",
+          "state": "blocked",
+          "reason": "Нет проверенного HTTPS/private network транспорта и физического iPhone"
+        },
+        {
+          "id": "remote-control",
+          "state": "pending",
+          "reason": "Ручной ввод, экран, разрешения, отзыв на реальном устройстве"
+        }
+      ]
+    },
+    {
+      "id": "0.6",
+      "name": "Голос и подсказки",
+      "criteria": [
+        {
+          "id": "voice",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "0.7",
+      "name": "Многоэтапные задачи",
+      "criteria": [
+        {
+          "id": "tasks",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "0.8",
+      "name": "Оптимизация",
+      "criteria": [
+        {
+          "id": "benchmarks",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "0.9",
+      "name": "Безопасность и RC",
+      "criteria": [
+        {
+          "id": "security-qa",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "1.0",
+      "name": "Установщик и выпуск",
+      "criteria": [
+        {
+          "id": "installer",
+          "state": "pending"
+        },
+        {
+          "id": "acceptance",
+          "state": "pending"
+        },
+        {
+          "id": "ten-full-cycles",
+          "state": "pending",
+          "reason": "Требуются десять полных циклов на одной финальной сборке с реальными устройствами"
+        }
+      ]
+    }
+  ],
+  "full_acceptance": {
+    "minimum_cycles": 10,
+    "build_sha256": null,
+    "events": []
+  },
+  "performance_acceptance": {
+    "minimum_cycles": 10,
+    "build_sha256": null,
+    "budgets_approved": false,
+    "budgets": {
+      "idle.cpu_pct": 0.5,
+      "idle.ram_mib": 120,
+      "idle.vram_mib": 32,
+      "idle.gpu_pct": 1,
+      "idle.network_kib_min": 16,
+      "idle.disk_kib_min": 64,
+      "startup.ready_ms": 3000,
+      "ui.input_p95_ms": 100,
+      "ui.frame_p95_ms": 25,
+      "active.ram_mib": 250,
+      "active.gpu_pct": 20,
+      "active.vram_mib": 256,
+      "active.cpu_pct": 15,
+      "active.disk_mib_min": 60,
+      "remote.rtt_p95_ms": 250,
+      "remote.stream_mbps": 12,
+      "gaming.cpu_pct": 0.2,
+      "gaming.fps_loss_pct": 2,
+      "gaming.low1_loss_pct": 3,
+      "gaming.captured_frames": 0,
+      "gaming.injected_events": 0,
+      "soak.ram_growth_mib": 20,
+      "soak.handle_growth": 20,
+      "soak.unexpected_exits": 0
+    },
+    "events": []
+  }
+}

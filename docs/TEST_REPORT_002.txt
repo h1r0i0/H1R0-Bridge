@@ -1,0 +1,20 @@
+test_initialization_and_list (test_probe.ProbeTests.test_initialization_and_list) ... ok
+test_initialization_required (test_probe.ProbeTests.test_initialization_required) ... ok
+test_invalid_json_recovery (test_probe.ProbeTests.test_invalid_json_recovery) ... ok
+test_manifest (test_probe.ProbeTests.test_manifest) ... ok
+test_no_arguments (test_probe.ProbeTests.test_no_arguments) ... ok
+test_ping (test_probe.ProbeTests.test_ping) ... ok
+test_system_minimal (test_probe.ProbeTests.test_system_minimal) ... ok
+test_unknown_method (test_probe.ProbeTests.test_unknown_method) ... ok
+test_unknown_tool_denied (test_probe.ProbeTests.test_unknown_tool_denied) ... ok
+test_blocked (test_release_gate.GateTests.test_blocked) ... ok
+test_missing_evidence (test_release_gate.GateTests.test_missing_evidence) ... ok
+test_no_skipping (test_release_gate.GateTests.test_no_skipping) ... ok
+test_pass_evidence (test_release_gate.GateTests.test_pass_evidence) ... ok
+test_real_gate_fails (test_release_gate.GateTests.test_real_gate_fails) ... ok
+test_scope (test_release_gate.GateTests.test_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 6.680s
+
+OK

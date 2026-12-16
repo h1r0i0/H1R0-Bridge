@@ -1,0 +1,24 @@
+0.1 | plus-windows | blocked
+0.1 | core-permissions | implemented
+0.2 | chord-core | implemented
+0.2 | hotkey-native | implemented
+0.2 | screen-local | implemented
+0.2 | screen-control | pending
+0.3 | file-metadata | implemented
+0.3 | files-terminal-adb | pending
+0.4 | theme-source | implemented
+0.4 | ui-acceptance | pending
+0.5 | iphone-network | blocked
+0.5 | remote-control | pending
+0.6 | voice | pending
+0.7 | tasks | pending
+0.8 | benchmarks | pending
+0.9 | security-qa | pending
+1.0 | installer | pending
+1.0 | acceptance | pending
+1.0 | ten-full-cycles | pending
+1.0 | full-acceptance | Final build SHA-256 missing
+1.0 | full-acceptance | Full acceptance: 0/10
+1.0 | performance-acceptance | Optimization must use the same verified final build artifact
+1.0 | performance-acceptance | Optimization: 0/10
+Target 1.0: NOT READY

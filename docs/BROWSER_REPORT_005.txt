@@ -1,0 +1,1 @@
+33 browser checks passed (Chromium offline UI fixture; HTTP separately tested; not physical iPhone)

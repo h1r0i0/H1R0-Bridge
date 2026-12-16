@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+**/bin/
+**/obj/
+/out/
+/.vs/
+/.idea/
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+*.user
+*.tmp
