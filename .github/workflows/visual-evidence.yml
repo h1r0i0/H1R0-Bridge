@@ -9,6 +9,7 @@ on:
       - 'tests/Bridge.Visual/**'
       - 'tools/browser_live_evidence.py'
       - 'tools/package_visual_evidence.py'
+      - 'docs/CLAUDE_VISUAL_REVIEW_005.md'
       - '.github/workflows/visual-evidence.yml'
   workflow_dispatch:
 permissions:
@@ -66,6 +67,11 @@ jobs:
           path: evidence/remote
       - run: python -m pip install Pillow==11.1.0 reportlab==4.3.1
       - run: python tools/package_visual_evidence.py evidence report --commit "${{ github.sha }}" --run "${{ github.run_id }}"
+      - name: Attach external review instruction and exact source subset
+        run: |
+          cp docs/CLAUDE_VISUAL_REVIEW_005.md report/CLAUDE-REVIEW.txt
+          git archive --format=zip --output=report/Bridge-design-source.zip HEAD src/Bridge.Desktop remote design/AuraNexus tests/Bridge.Visual tools/browser_live_evidence.py tools/package_visual_evidence.py .github/workflows/visual-evidence.yml AGENTS.md docs
+          python -c "import zipfile; from pathlib import Path; p=Path('report'); z=zipfile.ZipFile(p/'Bridge-visual-evidence.zip','a',compression=zipfile.ZIP_DEFLATED); z.write(p/'CLAUDE-REVIEW.txt','CLAUDE-REVIEW.txt'); z.write(p/'Bridge-design-source.zip','Bridge-design-source.zip'); z.close(); z=zipfile.ZipFile(p/'Bridge-visual-evidence.zip'); assert z.testzip() is None; z.close()"
       - uses: actions/upload-artifact@v4
         with:
           name: Bridge-phone-visual-report
