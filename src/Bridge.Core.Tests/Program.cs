@@ -31,8 +31,8 @@ for(int i=0;i<1000;i++){fast.Change("Mouse 4",true);fast.Change("Mouse 4",false)
 long before=GC.GetAllocatedBytesForCurrentThread();
 for(int i=0;i<10000;i++){fast.Change("Mouse 4",true);fast.Change("Mouse 4",false);fast.Change("unused",true);fast.Change("unused",false);}
 long allocated=GC.GetAllocatedBytesForCurrentThread()-before;
-Check(allocated<=1024,"idle chord path allocation <=1 KiB per 40000 events");
 Console.WriteLine($"Chord synthetic allocation sample: {allocated} bytes / 40000 events");
+Check(allocated<=1024,"idle chord path allocation <=1 KiB per 40000 events");
 fast.Change("unused",true);fast.Set("mouse",["unused","Mouse 5"]);
 Check(fast.Change("Mouse 5",true).Count==0,"untracked input not retained after rebind");
 fast.Change("unused",true);Check(fast.Change("Mouse 5",true).Count==0,"repeat is ignored after rebind");
@@ -101,5 +101,11 @@ using(var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(10))){
     Check(System.Text.Encoding.UTF8.GetString(response).Contains("\"capability\":\"health-only\""),"actual same-user named-pipe roundtrip");
     await serving;
 }
+var multi=new ChordEngine();
+multi.Set("first",["A","B"]);multi.Set("second",["A","C"]);
+Check(multi.Change("A",true).Count==0,"partial overlap does not trigger");
+Check(multi.Change("B",true).SequenceEqual(new[]{"first"}),"overlap first chord correct");
+Check(multi.Change("C",true).SequenceEqual(new[]{"second"}),"overlap second chord correct");
+multi.Change("A",false);Check(multi.Change("A",true).Count==2,"shared key release rearms both chords");
 Console.WriteLine($"{count} checks passed");
 sealed class FakeTime : TimeProvider { long stamp; public override long TimestampFrequency=>1; public override long GetTimestamp()=>stamp; public void Advance(long seconds)=>stamp+=seconds; }
