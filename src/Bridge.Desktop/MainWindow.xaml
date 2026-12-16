@@ -84,6 +84,15 @@
           <WrapPanel Margin="0,0,0,8"><TextBlock Text="Область снимка:" VerticalAlignment="Center" Margin="0,0,8,0"/><ComboBox x:Name="CaptureScope" SelectedIndex="0" MinWidth="190" AutomationProperties.Name="Область снимка"><ComboBoxItem Content="Основной монитор"/><ComboBoxItem Content="Все мониторы"/></ComboBox></WrapPanel>
           <WrapPanel><Button Content="Диагностика" Click="LocalDiagnostics"/><Button Content="Сохранить скриншот" Click="CaptureScreen"/><Button Content="Сведения о файле" Click="InspectFile"/><Button x:Name="AdbButton" Content="Устройства ADB" Click="ListAdb"/></WrapPanel>
           <TextBlock x:Name="ToolStatus" Text="Ожидание локального действия" Margin="0,8,0,0"/>
+          <Border BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,18,0,0">
+            <StackPanel>
+              <TextBlock Text="Локальный канал" FontSize="17" FontWeight="SemiBold"/>
+              <TextBlock Text="Только проверка связи между процессами. Без разрешения на управление ПК. Канал действует не более 15 минут." Foreground="{DynamicResource Muted}" Margin="0,5,0,10"/>
+              <WrapPanel><Button x:Name="StartHealthButton" Content="Запустить канал" Click="StartHealth"/><Button x:Name="StopHealthButton" Content="Остановить канал" Click="StopHealth" IsEnabled="False"/></WrapPanel>
+              <TextBlock x:Name="HealthStatus" Text="Канал выключен" AutomationProperties.Name="Состояние локального канала"/>
+              <TextBox x:Name="HealthEndpoint" IsReadOnly="True" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.Name="Имя локального канала"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
       </Border>
       <Border x:Name="HotkeysPage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
