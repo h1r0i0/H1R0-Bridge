@@ -63,15 +63,61 @@
         </Border>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Padding" Value="9,7"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+        <Border x:Name="OptionSurface" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}" Margin="2">
+          <ContentPresenter/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="OptionSurface" Property="Background" Value="{DynamicResource Bg}"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="OptionSurface" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentText}"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Background" Value="{DynamicResource Bg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Outline}"/><Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="9,7"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+        <Grid>
+          <ToggleButton x:Name="DropToggle" Focusable="False" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" ClickMode="Press">
+            <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+              <Border x:Name="SelectSurface" Background="{Binding Background,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderBrush="{Binding BorderBrush,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderThickness="1" CornerRadius="8">
+                <Path Data="M 1,1 L 5,5 L 9,1" Stroke="{DynamicResource Fg}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              </Border>
+            </ControlTemplate></ToggleButton.Template>
+          </ToggleButton>
+          <ContentPresenter x:Name="SelectedContent" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" Margin="10,7,30,7" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          <Border x:Name="FocusRing" BorderBrush="{DynamicResource Fg}" BorderThickness="2" CornerRadius="8" Visibility="Collapsed" IsHitTestVisible="False"/>
+          <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False" PopupAnimation="None">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="9" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" Padding="3">
+              <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+            </Border>
+          </Popup>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter TargetName="SelectedContent" Property="Opacity" Value=".8"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="NavigationRadio" TargetType="RadioButton">
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Background" Value="Transparent"/>
       <Setter Property="Margin" Value="0,0,0,6"/><Setter Property="Padding" Value="12,10"/><Setter Property="MinHeight" Value="40"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
         <Border x:Name="NavSurface" Background="{TemplateBinding Background}" CornerRadius="10" BorderBrush="Transparent" BorderThickness="1" SnapsToDevicePixels="True">
-          <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          <Grid Margin="9,8"><Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Path x:Name="NavIcon" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          </Grid>
         </Border>
         <ControlTemplate.Triggers>
+          <Trigger Property="Tag" Value="home"><Setter TargetName="NavIcon" Property="Data" Value="M 1,7 L 8,1 L 15,7 M 3,6 L 3,15 L 13,15 L 13,6 M 6,15 L 6,10 L 10,10 L 10,15"/></Trigger>
+          <Trigger Property="Tag" Value="tools"><Setter TargetName="NavIcon" Property="Data" Value="M 1,5 L 15,5 L 15,14 L 1,14 Z M 5,5 L 5,2 L 11,2 L 11,5 M 1,9 L 15,9 M 7,9 L 9,9"/></Trigger>
+          <Trigger Property="Tag" Value="hotkeys"><Setter TargetName="NavIcon" Property="Data" Value="M 1,3 L 15,3 L 15,13 L 1,13 Z M 4,6 L 5,6 M 7,6 L 8,6 M 10,6 L 11,6 M 4,9 L 5,9 M 7,9 L 12,9"/></Trigger>
+          <Trigger Property="Tag" Value="theme"><Setter TargetName="NavIcon" Property="Data" Value="M 8,2 A 6,6 0 1 1 8,14 A 6,6 0 1 1 8,2 M 8,2 L 8,14"/></Trigger>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NavSurface" Property="Background" Value="{DynamicResource Bg}"/></Trigger>
           <Trigger Property="IsChecked" Value="True"><Setter TargetName="NavSurface" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentText}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="NavSurface" Property="BorderBrush" Value="{DynamicResource Fg}"/></Trigger>
@@ -157,7 +203,7 @@
         </StackPanel>
       </Border>
       <Border x:Name="HotkeysPage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
-        <StackPanel><TextBlock Text="Горячие клавиши — эксперимент" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
+        <StackPanel><TextBlock Text="Горячие клавиши" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <CheckBox x:Name="HotkeyCheck" Content="Разрешить наблюдение физических сочетаний" Foreground="{DynamicResource Fg}" Checked="HotkeysChanged" Unchecked="HotkeysChanged" Margin="0,0,0,8"/>
           <TextBlock Text="Без перехвата обычных кликов. Запись сочетания только в активном окне; в игровом режиме отключается. Пароли и текст не записываются." Foreground="{DynamicResource Muted}"/>
           <UniformGrid Columns="2" Margin="0,12,0,0"><Button Content="Вызов окна" Tag="show" Click="RecordBinding"/><Button Content="Диагностика" Tag="diagnostics" Click="RecordBinding"/><Button Content="Остановка" Tag="stop" Click="RecordBinding"/><Button Content="Отмена записи" Click="CancelBinding"/><Button Content="Сбросить сочетания" Click="ResetBindings"/></UniformGrid>
