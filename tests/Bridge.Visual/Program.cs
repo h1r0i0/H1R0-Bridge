@@ -41,10 +41,16 @@ internal static class Program
                 using var f=File.Create(Path.Combine(output,name+".png"));enc.Save(f);
             }
             Click(Btn("Тёмная"));
+            var button=Btn("Тёмная");button.ApplyTemplate();Pump(w);
+            var border=button.Template.FindName("Shell",button) as Border;
+            Check(border is not null && border.CornerRadius.TopLeft==10,"actual Aura Nexus rounded button template");
+            Check(button.MinHeight>=36,"button minimum target height");
+            Check(Named<TextBox>("StartText").Background is SolidColorBrush fieldDark && fieldDark.Color==Color.FromRgb(16,17,28),"dark field background resource");
             Check(((SolidColorBrush)w.Resources["Bg"]).Color==Color.FromRgb(16,17,28),"dark theme resource");
             Snapshot("desktop-dark-top");Snapshot("desktop-dark-tools",true);
             Click(Btn("Светлая"));
             Check(((SolidColorBrush)w.Resources["Bg"]).Color==Color.FromRgb(238,240,247),"light theme resource");
+            Check(Named<TextBox>("StartText").Background is SolidColorBrush fieldLight && fieldLight.Color==Color.FromRgb(238,240,247),"light field background resource");
             Snapshot("desktop-light-top");Snapshot("desktop-light-tools",true);
             Click(Btn("Переключить тему"));Check(Status("StatusText").Contains("Тёмная"),"theme toggle");
             Click(Btn("Системная"));Check(Status("StatusText").Contains("Системная"),"system theme");

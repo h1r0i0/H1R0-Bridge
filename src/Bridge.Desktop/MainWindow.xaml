@@ -2,12 +2,33 @@
   <Window.Resources>
     <SolidColorBrush x:Key="Bg" Color="#10111C"/><SolidColorBrush x:Key="Surface" Color="#212230"/><SolidColorBrush x:Key="Fg" Color="#F6F4FC"/><SolidColorBrush x:Key="Muted" Color="#BDB9CE"/><SolidColorBrush x:Key="Accent" Color="#C5ADFF"/><SolidColorBrush x:Key="AccentText" Color="#20143A"/><SolidColorBrush x:Key="Outline" Color="#655C7D"/>
     <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
-    <Style TargetType="Button"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentText}"/></Style>
+    <Style TargetType="Button">
+      <Setter Property="Padding" Value="14,9"/><Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="MinHeight" Value="36"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Shell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" SnapsToDevicePixels="True">
+          <Grid><Border x:Name="Feedback" CornerRadius="8" Background="#000000" Opacity="0" IsHitTestVisible="False"/>
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
+          </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Feedback" Property="Opacity" Value="0.08"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Feedback" Property="Opacity" Value="0.17"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{DynamicResource Fg}"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shell" Property="Opacity" Value="0.55"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="{DynamicResource Bg}"/><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="CaretBrush" Value="{DynamicResource Fg}"/><Setter Property="BorderBrush" Value="{DynamicResource Outline}"/><Setter Property="Padding" Value="8,6"/><Setter Property="MinHeight" Value="34"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    
   </Window.Resources>
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="28">
       <DockPanel><Button DockPanel.Dock="Right" Content="Переключить тему" Click="ToggleTheme" AutomationProperties.Name="Переключить светлую и тёмную темы"/><TextBlock Text="H1R0 Bridge" FontSize="28" FontWeight="SemiBold"/></DockPanel>
-      <TextBlock Text="AURA NEXUS  /  0.0.5  •  прототип интерфейса" Foreground="{DynamicResource Muted}" Margin="0,4,0,20"/>
+      <TextBlock Text="AURA NEXUS  /  DEVELOPMENT  •  локальный прототип" Foreground="{DynamicResource Muted}" Margin="0,4,0,20"/>
       <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="20" Padding="24">
         <StackPanel HorizontalAlignment="Stretch">
           <Grid Width="168" Height="168" HorizontalAlignment="Center">
