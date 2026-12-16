@@ -24,3 +24,14 @@ progress::-moz-progress-bar{background:var(--accent);border-radius:8px}
 @keyframes core-check{0%{transform:scale(1)}50%{transform:scale(.94)}100%{transform:scale(1)}}
 @keyframes core-connected{0%{transform:scale(1)}55%{transform:scale(1.055)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.hero .orb{animation:none!important}}
+
+/* Claude DQ-104/105/106/107/108/114: semantic status, 24h fields and consistent cards. */
+.session-status{padding:12px;background:var(--soft);border-radius:12px;border:1px solid var(--outline);color:var(--fg);overflow-wrap:anywhere}
+.session-status[data-state=error],.session-status[data-state=expired]{border-color:var(--danger);color:var(--danger)}
+.hero[data-state=revoked] .orbit,.hero[data-state=expired] .orbit{border-color:var(--danger)}
+.hero[data-state=revoked] .orb,.hero[data-state=expired] .orb,.hero[data-state=error] .orb{box-shadow:none;background:radial-gradient(circle at 34% 28%,var(--soft),var(--outline));border-color:var(--outline)}
+input[aria-invalid=true]{border:2px solid var(--danger)}#theme-status.invalid{color:var(--danger);font-weight:600}
+#start,#end{font-variant-numeric:tabular-nums;letter-spacing:.08em}select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px}
+.facts>div{display:grid;grid-template-rows:auto 1fr;align-content:start;gap:4px}.facts small{min-height:3em;line-height:1.4;letter-spacing:0}.facts strong{line-height:1.4;align-self:start}
+#events{list-style:none;padding:0;display:grid;gap:8px}#events li{display:flex;gap:12px;align-items:baseline;padding:10px 12px;background:var(--soft);border:1px solid var(--outline);border-radius:12px}#events time{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);flex:none}#events span{min-width:0;overflow-wrap:anywhere}.empty-history{padding:16px;border:1px dashed var(--outline);border-radius:12px;text-align:center}
+button:disabled{opacity:1;background:var(--soft);color:var(--muted);border-color:var(--outline);cursor:default}
