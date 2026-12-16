@@ -26,5 +26,16 @@ Check(new CaptureBounds(0,-1080,2560,2520).IsValid,"vertical monitor arrangement
 Check(!new CaptureBounds(0,0,0,1440).IsValid,"zero screen rejected");
 Check(!new CaptureBounds(0,0,int.MaxValue,int.MaxValue).IsValid,"oversized screen rejected");
 Check(!new CaptureBounds(int.MaxValue,0,100,100).IsValid,"coordinate overflow rejected");
+var fast = new ChordEngine(); fast.Set("mouse",["Mouse 4","Mouse 5"]);
+for(int i=0;i<1000;i++){fast.Change("Mouse 4",true);fast.Change("Mouse 4",false);fast.Change("unused",true);fast.Change("unused",false);}
+long before=GC.GetAllocatedBytesForCurrentThread();
+for(int i=0;i<10000;i++){fast.Change("Mouse 4",true);fast.Change("Mouse 4",false);fast.Change("unused",true);fast.Change("unused",false);}
+long allocated=GC.GetAllocatedBytesForCurrentThread()-before;
+Check(allocated<=1024,"idle chord path allocation <=1 KiB per 40000 events");
+Console.WriteLine($"Chord synthetic allocation sample: {allocated} bytes / 40000 events");
+fast.Change("unused",true);fast.Set("mouse",["unused","Mouse 5"]);
+Check(fast.Change("Mouse 5",true).Count==0,"untracked input not retained after rebind");
+fast.Change("unused",true);Check(fast.Change("Mouse 5",true).Count==0,"repeat is ignored after rebind");
+fast.Change("Mouse 5",false);Check(fast.Change("Mouse 5",true).Count==1,"rebound chord fires");
 Console.WriteLine($"{count} checks passed");
 sealed class FakeTime : TimeProvider { long stamp; public override long TimestampFrequency=>1; public override long GetTimestamp()=>stamp; public void Advance(long seconds)=>stamp+=seconds; }
