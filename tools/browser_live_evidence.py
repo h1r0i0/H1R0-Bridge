@@ -10,7 +10,20 @@ def main(out):
     out.mkdir(parents=True,exist_ok=True)
     s=Session()
     server=BoundedLoopbackServer(('127.0.0.1',0),make_handler(s,0))
-    server.RequestHandlerClass=make_handler(s,server.server_port)
+    base_handler=make_handler(s,server.server_port)
+    delay=threading.Event()
+    entered=threading.Event()
+    release=threading.Event()
+    class TestHandler(base_handler):
+        def do_GET(self):
+            if self.path=='/api/status' and delay.is_set():
+                entered.set()
+                release.wait(timeout=4)
+            try: super().do_GET()
+            except (BrokenPipeError,ConnectionResetError):
+                # The actual browser deliberately aborts a pending request.
+                pass
+    server.RequestHandlerClass=TestHandler
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     checks=[]
     def check(value,name):
@@ -52,7 +65,28 @@ def main(out):
             page.locator('#clear-history').click();check('пока нет' in page.locator('#events').inner_text(),'history cleared')
             tab('home');page.locator('#disconnect').click();check(s.authorized('Bearer '+s.token),'local disconnect keeps server token');shot('remote-local-disconnect')
             token=s.token;connect(token);expect(page.locator('#headline')).to_have_text('Связь установлена',timeout=10000)
-            page.locator('#revoke').click();expect(page.locator('#status')).to_have_text('Сессия отозвана.',timeout=10000)
+            # Delay a real HTTP response, then disconnect while it is in flight.
+            delay.set();entered.clear();release.clear()
+            page.locator('#connect').click()
+            check(entered.wait(timeout=3),'refresh really reached server')
+            check(page.locator('#disconnect').is_enabled(),'disconnect available during refresh')
+            page.locator('#disconnect').click()
+            release.set();delay.clear()
+            expect(page.locator('#headline')).to_have_text('Ожидание связи')
+            expect(page.locator('#status')).to_contain_text('Отключено')
+            page.wait_for_timeout(200)
+            check(page.locator('#headline').inner_text()=='Ожидание связи','late refresh cannot revive disconnected UI')
+            shot('remote-inflight-disconnect')
+            connect(token);expect(page.locator('#headline')).to_have_text('Связь установлена',timeout=10000)
+            # Revocation must preempt an in-flight status request as well.
+            delay.set();entered.clear();release.clear()
+            page.locator('#connect').click()
+            check(entered.wait(timeout=3),'second refresh reached server')
+            check(page.locator('#revoke').is_enabled(),'revoke available during refresh')
+            page.locator('#revoke').click()
+            release.set();delay.clear()
+            expect(page.locator('#status')).to_have_text('Сессия отозвана.',timeout=10000)
+            check(page.locator('#headline').inner_text()=='Ожидание связи','revocation clears connection state')
             check(not s.authorized('Bearer '+token),'actual server revocation');shot('remote-revoked')
             check(not errors,'no JS exceptions')
             check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),'no horizontal overflow')
@@ -60,7 +94,7 @@ def main(out):
             browser.close()
         (out/'remote-results.txt').write_text('Live localhost HTTP and actual Chromium UI in mobile viewport. Not a real iPhone. No mocked fetch.\n'+'\n'.join(checks)+'\n',encoding='utf-8')
         print('Live browser checks passed:',len(checks))
-    finally: server.shutdown();server.server_close();thread.join(timeout=5)
+    finally: release.set();server.shutdown();server.server_close();thread.join(timeout=5)
 
 if __name__=='__main__':
     a=argparse.ArgumentParser();a.add_argument('output',type=Path);main(a.parse_args().output)
