@@ -29,6 +29,10 @@ public partial class MainWindow : Window
     private ThemeSettings settings = new();
     private bool? appliedDark;
     private readonly SessionGate gate = new();
+    private readonly ReadOnlyTaskQueue taskQueue;
+    private bool closing;
+    private bool diagnosticBusy;
+    private long operationGeneration;
     private readonly ChordEngine chords = new();
     private RawChordInput? raw;
     private long inputGeneration;
@@ -41,10 +45,11 @@ public partial class MainWindow : Window
     private readonly Dictionary<string,string[]> current = new();
     public MainWindow()
     {
+        taskQueue = new ReadOnlyTaskQueue(gate);
         InitializeComponent();
         LoadBindings();
         Deactivated += (_,_)=>{if(recording!=null)CancelRecord();};
-        Closed += (_,_)=>{adbCancellation?.Cancel();raw?.Dispose();raw=null;};
+        Closed += async (_,_)=>{closing=true;operationGeneration++;adbCancellation?.Cancel();raw?.Dispose();raw=null;recordTimeout?.Stop();await taskQueue.DisposeAsync();};
         try { if (File.Exists(path)) { var loaded = JsonSerializer.Deserialize<ThemeSettings>(File.ReadAllText(path)); if (loaded is null || !loaded.Valid) throw new InvalidDataException(); settings = loaded; } }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { MessageText.Text = "Настройки не прочитаны; использованы стандартные значения."; }
         StartText.Text = Format(settings.Start); EndText.Text = Format(settings.End);
@@ -76,41 +81,52 @@ public partial class MainWindow : Window
         if (!TimeOnly.TryParseExact(StartText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) || !TimeOnly.TryParseExact(EndText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || start == end) { MessageText.Text = "Введите разные значения времени в формате ЧЧ:ММ."; return; }
         Persist(new(BridgeThemeMode.Schedule, start.Hour * 60 + start.Minute, end.Hour * 60 + end.Minute));
     }
-    private void GamingChanged(object sender, RoutedEventArgs e) { gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true)adbCancellation?.Cancel(); if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(ToolStatus != null) ToolStatus.Text = "Разрешения отозваны при смене игрового режима."; }
+    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true)adbCancellation?.Cancel(); if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(ToolStatus != null) ToolStatus.Text = "Разрешения отозваны при смене игрового режима."; }
     private void StopLocal(object sender, RoutedEventArgs e)
     {
-        gate.Stop(); adbCancellation?.Cancel();
+        operationGeneration++; taskQueue.CancelAll(); adbCancellation?.Cancel();
         inputGeneration++;
         if(HotkeyCheck.IsChecked==true) HotkeyCheck.IsChecked=false;
         else { raw?.Dispose(); raw=null; CancelRecord(); }
         ToolStatus.Text = "Локальная сессия остановлена; наблюдение отключено.";
     }
-    private void LocalDiagnostics(object sender, RoutedEventArgs e)
+    private async void LocalDiagnostics(object sender, RoutedEventArgs e)
     {
-        if(adbCancellation!=null)return;
-        gate.GrantLocal(Permission.Diagnostics, TimeSpan.FromSeconds(15));
-        try { if(gate.Allows(Permission.Diagnostics)) ToolStatus.Text = $"ОС: {RuntimeInformation.OSDescription}\nАрхитектура: {RuntimeInformation.OSArchitecture}\nЛогических процессоров: {Environment.ProcessorCount}"; }
-        finally { gate.Stop(); }
+        if(closing || diagnosticBusy || adbCancellation!=null)return;
+        long generation=++operationGeneration;
+        long lease=gate.GrantLocalLease(Permission.Diagnostics, TimeSpan.FromSeconds(15));
+        diagnosticBusy=true;
+        ToolStatus.Text="Получение локальной диагностики...";
+        try {
+            var result=await taskQueue.EnqueueDiagnostics(lease);
+            if(closing || generation!=operationGeneration || !gate.AllowsLease(Permission.Diagnostics,lease))return;
+            ToolStatus.Text=result is {Status:LocalTaskStatus.Completed,Summary:{ } data}
+                ? $"ОС: {data.Os}\nАрхитектура: {data.Architecture}\nЛогических процессоров: {data.LogicalProcessors}"
+                : "Диагностика не выполнена: "+result.Status;
+        } finally {
+            gate.StopLease(lease);
+            diagnosticBusy=false;
+        }
     }
     private void InspectFile(object sender, RoutedEventArgs e)
     {
-        if(adbCancellation!=null)return;
+        if(closing||diagnosticBusy||adbCancellation!=null)return;
         if(GamingCheck.IsChecked==true) return;
         var picker=new OpenFileDialog { CheckFileExists=true, Multiselect=false, Title="Выберите файл для просмотра свойств" };
-        if(picker.ShowDialog(this)!=true) return;
-        gate.GrantLocal(Permission.Files,TimeSpan.FromSeconds(15));
-        try { if(gate.Allows(Permission.Files)) { var info=new FileInfo(picker.FileName); ToolStatus.Text=$"{info.Name}\nРазмер: {info.Length:N0} байт\nИзменён: {info.LastWriteTime:g}"; } }
+        if(picker.ShowDialog(this)!=true || closing || GamingCheck.IsChecked==true || diagnosticBusy || adbCancellation!=null) return;
+        long lease=gate.GrantLocalLease(Permission.Files,TimeSpan.FromSeconds(15));
+        try { if(gate.AllowsLease(Permission.Files,lease)) { var info=new FileInfo(picker.FileName); ToolStatus.Text=$"{info.Name}\nРазмер: {info.Length:N0} байт\nИзменён: {info.LastWriteTime:g}"; } }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { ToolStatus.Text="Не удалось прочитать свойства файла."; }
-        finally { gate.Stop(); }
+        finally { gate.StopLease(lease); }
     }
     private void CaptureScreen(object sender, RoutedEventArgs e)
     {
-        if(adbCancellation!=null)return;
+        if(closing||diagnosticBusy||adbCancellation!=null)return;
         if(GamingCheck.IsChecked==true) { ToolStatus.Text="Захват заблокирован в игровом режиме."; return; }
         bool all = CaptureScope.SelectedIndex==1;
         string scope=all?"всех мониторов":"основного монитора";
         if(MessageBox.Show(this,$"Сделать локальный снимок {scope}? Снимок может содержать личные данные.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
-        if(GamingCheck.IsChecked==true||adbCancellation!=null)return;
+        if(closing||diagnosticBusy||GamingCheck.IsChecked==true||adbCancellation!=null)return;
         long lease=gate.GrantLocalLease(Permission.Screen,TimeSpan.FromSeconds(15));
         try {
             if(!gate.AllowsLease(Permission.Screen,lease)) return;
@@ -123,17 +139,18 @@ public partial class MainWindow : Window
     }
     private async void ListAdb(object sender,RoutedEventArgs e)
     {
-        if(GamingCheck.IsChecked==true||adbCancellation!=null)return;
+        if(closing||diagnosticBusy||GamingCheck.IsChecked==true||adbCancellation!=null)return;
         var picker=new OpenFileDialog{Filter="Android Debug Bridge (adb.exe)|adb.exe",CheckFileExists=true,Multiselect=false,Title="Выберите проверенный adb.exe из Android Platform Tools"};
         if(picker.ShowDialog(this)!=true)return;
         if(MessageBox.Show(this,"Запустить выбранный adb.exe с командой devices -l? Может запуститься локальный ADB-сервер. Используйте только доверенный файл из Platform Tools.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        if(GamingCheck.IsChecked==true)return;
+        if(closing||diagnosticBusy||GamingCheck.IsChecked==true||adbCancellation!=null)return;
+        long generation=++operationGeneration;
         using var cancel=new CancellationTokenSource();adbCancellation=cancel;AdbButton.IsEnabled=false;
         long lease=gate.GrantLocalLease(Permission.Adb,TimeSpan.FromSeconds(15));
-        try{ToolStatus.Text="Чтение списка ADB...";var result=await AdbDiagnostics.ListDevices(picker.FileName,cancel.Token);if(gate.AllowsLease(Permission.Adb,lease)&&!cancel.IsCancellationRequested)ToolStatus.Text=result;else ToolStatus.Text="Сессия остановлена; результат отброшен.";}
-        catch(OperationCanceledException){ToolStatus.Text="ADB: отменено или истёк таймаут.";}
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){ToolStatus.Text="Не удалось получить список ADB. Проверьте Platform Tools.";}
-        finally{gate.StopLease(lease);adbCancellation=null;AdbButton.IsEnabled=true;}
+        try{ToolStatus.Text="Чтение списка ADB...";var result=await AdbDiagnostics.ListDevices(picker.FileName,cancel.Token);if(!closing&&generation==operationGeneration&&gate.AllowsLease(Permission.Adb,lease)&&!cancel.IsCancellationRequested)ToolStatus.Text=result;}
+        catch(OperationCanceledException){if(!closing&&generation==operationGeneration)ToolStatus.Text="ADB: отменено или истёк таймаут.";}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){if(!closing&&generation==operationGeneration)ToolStatus.Text="Не удалось получить список ADB. Проверьте Platform Tools.";}
+        finally{gate.StopLease(lease);adbCancellation=null;if(!closing)AdbButton.IsEnabled=true;}
     }
     private void HotkeysChanged(object sender,RoutedEventArgs e)
     {
