@@ -107,5 +107,36 @@ Check(multi.Change("A",true).Count==0,"partial overlap does not trigger");
 Check(multi.Change("B",true).SequenceEqual(new[]{"first"}),"overlap first chord correct");
 Check(multi.Change("C",true).SequenceEqual(new[]{"second"}),"overlap second chord correct");
 multi.Change("A",false);Check(multi.Change("A",true).Count==2,"shared key release rearms both chords");
+bool invalidDuration=false;
+try { await using var rejectedHost=Bridge.Core.Ipc.HealthPipeHost.StartLocal(TimeSpan.FromMinutes(16)); }
+catch(ArgumentOutOfRangeException){invalidDuration=true;}
+Check(invalidDuration,"IPC host rejects excessive lifetime");
+async Task<string> PingHost(string pipeName, byte[] request)
+{
+    using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    using var client=new System.IO.Pipes.NamedPipeClientStream(".",pipeName,System.IO.Pipes.PipeDirection.InOut,System.IO.Pipes.PipeOptions.Asynchronous|System.IO.Pipes.PipeOptions.CurrentUserOnly);
+    await client.ConnectAsync(timeout.Token);
+    await Bridge.Core.Ipc.HealthPipe.WriteFrameAsync(client,request,timeout.Token);
+    var data=await Bridge.Core.Ipc.HealthPipe.ReadFrameAsync(client,timeout.Token);
+    return System.Text.Encoding.UTF8.GetString(data);
+}
+await using(var host=Bridge.Core.Ipc.HealthPipeHost.StartLocal(TimeSpan.FromSeconds(20))){
+    Check(host.IsRunning,"IPC explicit start");
+    Check((await PingHost(host.PipeName,health)).Contains("health-only"),"IPC host first request");
+    Check((await PingHost(host.PipeName,"""{"v":1,"op":"shell"}"""u8.ToArray())).Contains("denied"),"IPC host denies unsupported action");
+    Check((await PingHost(host.PipeName,health)).Contains("health-only"),"IPC host serves subsequent connection");
+    // A connected client with no request must not prevent cancellation.
+    using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    using var stalled=new System.IO.Pipes.NamedPipeClientStream(".",host.PipeName,System.IO.Pipes.PipeDirection.InOut,System.IO.Pipes.PipeOptions.Asynchronous|System.IO.Pipes.PipeOptions.CurrentUserOnly);
+    await stalled.ConnectAsync(timeout.Token);
+    await host.StopAsync().WaitAsync(timeout.Token);
+    Check(!host.IsRunning&&host.Completion.IsCompletedSuccessfully,"IPC stop cancels idle connected client");
+    await host.StopAsync();
+    Check(!host.IsRunning,"IPC repeated stop is safe");
+}
+await using(var host=Bridge.Core.Ipc.HealthPipeHost.StartLocal(TimeSpan.FromMilliseconds(100))){
+    await host.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+    Check(!host.IsRunning,"IPC host expires without clients");
+}
 Console.WriteLine($"{count} checks passed");
 sealed class FakeTime : TimeProvider { long stamp; public override long TimestampFrequency=>1; public override long GetTimestamp()=>stamp; public void Advance(long seconds)=>stamp+=seconds; }
