@@ -65,6 +65,20 @@ internal static class Program
             Check(button.MinHeight>=36,"button minimum target height");
             Check(Named<TextBox>("StartText").Background is SolidColorBrush fieldDark && fieldDark.Color==Color.FromRgb(16,17,28),"dark field background resource");
             Check(((SolidColorBrush)w.Resources["Bg"]).Color==Color.FromRgb(16,17,28),"dark theme resource");
+            var contrastReport=new List<string>();
+            void CheckPalette(string mode){
+                double L(Color color){
+                    double Lin(byte b){double n=b/255.0;return n<=.04045?n/12.92:Math.Pow((n+.055)/1.055,2.4);}
+                    return .2126*Lin(color.R)+.7152*Lin(color.G)+.0722*Lin(color.B);
+                }
+                foreach(var pair in new[]{("Fg","Bg"),("Fg","Surface"),("Muted","Bg"),("Muted","Surface"),("AccentText","Accent"),("ErrorFg","Bg"),("ErrorFg","Surface"),("DangerText","Danger")}){
+                    double a=L(((SolidColorBrush)w.Resources[pair.Item1]).Color),b=L(((SolidColorBrush)w.Resources[pair.Item2]).Color);
+                    double ratio=(Math.Max(a,b)+.05)/(Math.Min(a,b)+.05);
+                    contrastReport.Add($"{mode} {pair.Item1}/{pair.Item2} {ratio:F3}");
+                    Check(ratio>=4.5,$"{mode} {pair.Item1}/{pair.Item2} palette contrast >=4.5");
+                }
+            }
+            CheckPalette("dark");
             var field=Named<TextBox>("StartText");field.ApplyTemplate();Pump(w);
             Check(field.Template.FindName("FieldShell",field) is Border {CornerRadius.TopLeft:8},"rounded theme-aware text field");
             Snapshot("desktop-dark-theme");
@@ -83,6 +97,8 @@ internal static class Program
             Mode("ModeLight");
             Check(((SolidColorBrush)w.Resources["Bg"]).Color==Color.FromRgb(238,240,247),"light theme resource");
             Check(Named<TextBox>("StartText").Background is SolidColorBrush fieldLight && fieldLight.Color==Color.FromRgb(238,240,247),"light field background resource");
+            CheckPalette("light");
+            File.WriteAllLines(Path.Combine(output,"desktop-contrast.txt"),contrastReport);
             Snapshot("desktop-light-theme");
             Go("NavHome");Snapshot("desktop-light-top");
             Go("NavTools");Check(scope.Background is SolidColorBrush scopeLight&&scopeLight.Color==Color.FromRgb(238,240,247),"capture selector light resource");Snapshot("desktop-light-tools",true);
@@ -161,8 +177,8 @@ internal static class Program
             w.Width=500;w.Height=440;Pump(w);
             Go("NavHome");Snapshot("desktop-narrow-home");
             Go("NavTheme");Snapshot("desktop-narrow-theme",true);
-            Go("NavTools");Snapshot("desktop-narrow-tools",true);
-            Go("NavHotkeys");Snapshot("desktop-narrow-bindings",true);
+            Go("NavTools");Snapshot("desktop-narrow-tools-top");Snapshot("desktop-narrow-tools",true);
+            Go("NavHotkeys");Snapshot("desktop-narrow-bindings-top");Snapshot("desktop-narrow-bindings",true);
             Check(scroll.ScrollableHeight>0&&scroll.VerticalOffset>0,"narrow page scroll reaches lower controls");
             var bar=Desc<System.Windows.Controls.Primitives.ScrollBar>(scroll).FirstOrDefault(b=>b.IsVisible);
             Check(bar!=null&&bar.Template.FindName("PART_Track",bar)!=null,"actual themed vertical scroll track");
