@@ -113,6 +113,37 @@ def main(out):
                     tab(section)
                     check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{section} fits {width} CSS px')
                     shot(f'remote-{section}-{width}')
+            # WCAG sRGB luminance contrast for the actual CSS palette tokens.
+            # This does not cover every pixel of gradients or OS-rendered controls.
+            ratios={}
+            for mode in ('light','dark'):
+                tab('settings');page.locator('#mode').select_option(mode)
+                expect(page.locator('html')).not_to_have_class('theme-switching')
+                values=page.evaluate("""() => {
+                    const css=getComputedStyle(document.documentElement);
+                    const names=['bg','panel','fg','muted','accent','on','soft','danger'];
+                    return Object.fromEntries(names.map(n=>[n,css.getPropertyValue('--'+n).trim()]));
+                }""")
+                def luminance(value):
+                    h=value.lstrip('#')
+                    if len(h)==3:h=''.join(ch*2 for ch in h)
+                    rgb=[int(h[i:i+2],16)/255 for i in (0,2,4)]
+                    lin=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in rgb]
+                    return sum(a*b for a,b in zip(lin,(.2126,.7152,.0722)))
+                ratios[mode]={}
+                for foreground,background in [('fg','bg'),('fg','panel'),('muted','panel'),('muted','soft'),('on','accent'),('danger','soft'),('danger','panel')]:
+                    a,b=sorted((luminance(values[foreground]),luminance(values[background])))
+                    ratio=(b+.05)/(a+.05)
+                    ratios[mode][foreground+'/'+background]=round(ratio,3)
+                    check(ratio>=4.5,f'{mode} palette {foreground}/{background} contrast >=4.5')
+                for width in (320,390,430):
+                    page.set_viewport_size({'width':width,'height':844})
+                    for section in ('home','settings','history'):
+                        tab(section)
+                        check(page.locator('nav svg').count()==3,f'{section} semantic navigation icons')
+                        check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{mode} {section} fits {width}')
+                        shot(f'remote-{mode}-{section}-{width}')
+            (out/'remote-contrast.json').write_text(json.dumps(ratios,indent=2),encoding='utf-8')
             # A distinct, real server-side short lease; no mocked fetch.
             # Fixture changes only the server's session setup under its lock.
             with s.lock:
