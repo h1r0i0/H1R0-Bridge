@@ -115,10 +115,10 @@ public partial class MainWindow : Window
         if (!TimeOnly.TryParseExact(StartText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) || !TimeOnly.TryParseExact(EndText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || start == end) { MessageText.Text = "Введите разные значения времени в формате ЧЧ:ММ."; return; }
         Persist(new(BridgeThemeMode.Schedule, start.Hour * 60 + start.Minute, end.Hour * 60 + end.Minute));
     }
-    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true){StopHealthHost("Канал остановлен в игровом режиме");adbCancellation?.Cancel();} if(StartHealthButton!=null)StartHealthButton.IsEnabled=GamingCheck.IsChecked!=true&&healthHost==null; if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(CaptureButton!=null){CaptureButton.IsEnabled=GamingCheck.IsChecked!=true;CaptureButton.ToolTip=GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме.":"Локальный снимок с вашим подтверждением";} if(CaptureScope!=null)CaptureScope.IsEnabled=GamingCheck.IsChecked!=true; if(ToolStatus != null) ToolStatus.Text = GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме. Разрешения отозваны.":"Разрешения отозваны при смене игрового режима."; }
+    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); ClearDiagnosticCard(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true){StopHealthHost("Канал остановлен в игровом режиме");adbCancellation?.Cancel();} if(StartHealthButton!=null)StartHealthButton.IsEnabled=GamingCheck.IsChecked!=true&&healthHost==null; if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(CaptureButton!=null){CaptureButton.IsEnabled=GamingCheck.IsChecked!=true;CaptureButton.ToolTip=GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме.":"Локальный снимок с вашим подтверждением";} if(CaptureScope!=null)CaptureScope.IsEnabled=GamingCheck.IsChecked!=true; if(ToolStatus != null) ToolStatus.Text = GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме. Разрешения отозваны.":"Разрешения отозваны при смене игрового режима."; }
     private void StopLocal(object sender, RoutedEventArgs e)
     {
-        operationGeneration++; taskQueue.CancelAll(); StopHealthHost("Канал остановлен"); adbCancellation?.Cancel();
+        operationGeneration++; taskQueue.CancelAll(); ClearDiagnosticCard(); StopHealthHost("Канал остановлен"); adbCancellation?.Cancel();
         inputGeneration++;
         if(HotkeyCheck.IsChecked==true) HotkeyCheck.IsChecked=false;
         else { raw?.Dispose(); raw=null; CancelRecord(); }
@@ -130,11 +130,24 @@ public partial class MainWindow : Window
         if(closing || healthHost!=null || GamingCheck.IsChecked==true)return;
         var host=HealthPipeHost.StartLocal(TimeSpan.FromMinutes(15));
         healthHost=host;
-        HealthEndpoint.Text=host.PipeName;HealthEndpoint.Visibility=Visibility.Visible;
+        HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;EndpointActions.Visibility=Visibility.Visible;RevealEndpointButton.Content="Показать адрес";EndpointFeedback.Text="";
         HealthStatus.Text="Локальный канал запущен. Только проверка связи.";
         HomeHealthStatus.Text=HealthStatus.Text;
         StartHealthButton.IsEnabled=false;StopHealthButton.IsEnabled=true;
         _=ObserveHealthAsync(host);
+    }
+    private void RevealEndpoint(object sender,RoutedEventArgs e)
+    {
+        if(healthHost is not {IsRunning:true} host)return;
+        bool reveal=HealthEndpoint.Visibility!=Visibility.Visible;
+        HealthEndpoint.Text=reveal?host.PipeName:"";HealthEndpoint.Visibility=reveal?Visibility.Visible:Visibility.Collapsed;
+        RevealEndpointButton.Content=reveal?"Скрыть адрес":"Показать адрес";
+    }
+    private void CopyEndpoint(object sender,RoutedEventArgs e)
+    {
+        if(healthHost is not {IsRunning:true} host)return;
+        try {Clipboard.SetText(host.PipeName);EndpointFeedback.Text="Адрес скопирован.";}
+        catch(System.Runtime.InteropServices.ExternalException){EndpointFeedback.Text="Не удалось скопировать. Можно показать адрес.";}
     }
     private void StopHealth(object sender,RoutedEventArgs e)=>StopHealthHost("Канал остановлен");
     private void StopHealthHost(string status)
@@ -142,7 +155,7 @@ public partial class MainWindow : Window
         var host=healthHost;healthHost=null;
         if(host!=null)_=host.StopAsync(); // observer also awaits and handles the same stop task
         if(HealthStatus==null)return;
-        HealthStatus.Text=status;HomeHealthStatus.Text=status;HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;
+        HealthStatus.Text=status;HomeHealthStatus.Text=status;HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;EndpointActions.Visibility=Visibility.Collapsed;EndpointFeedback.Text="";RevealEndpointButton.Content="Показать адрес";
         StartHealthButton.IsEnabled=!closing&&GamingCheck.IsChecked!=true;
         StopHealthButton.IsEnabled=false;
     }
@@ -161,12 +174,18 @@ public partial class MainWindow : Window
             }).Task.ConfigureAwait(false);
         } catch(OperationCanceledException) when(Dispatcher.HasShutdownStarted||Dispatcher.HasShutdownFinished){}
     }
+    private void ClearDiagnosticCard()
+    {
+        if(DiagnosticCard==null)return;
+        DiagnosticCard.Visibility=Visibility.Collapsed;DiagnosticOs.Text="";DiagnosticArch.Text="";DiagnosticCpu.Text="";
+    }
     private async void LocalDiagnostics(object sender, RoutedEventArgs e)
     {
         if(closing || diagnosticBusy || adbCancellation!=null)return;
         long generation=++operationGeneration;
         long lease=gate.GrantLocalLease(Permission.Diagnostics, TimeSpan.FromSeconds(15));
         diagnosticBusy=true;
+        ClearDiagnosticCard();
         ToolStatus.Text="Получение локальной диагностики...";
         try {
             var result=await taskQueue.EnqueueDiagnostics(lease).ConfigureAwait(false);
@@ -174,9 +193,10 @@ public partial class MainWindow : Window
             await Dispatcher.InvokeAsync(() => {
                 try {
                     if(closing || generation!=operationGeneration || !gate.AllowsLease(Permission.Diagnostics,lease))return;
-                    ToolStatus.Text=result is {Status:LocalTaskStatus.Completed,Summary:{ } data}
-                        ? $"ОС: {data.Os}\nАрхитектура: {data.Architecture}\nЛогических процессоров: {data.LogicalProcessors}"
-                        : "Диагностика не выполнена: "+result.Status;
+                    if(result is {Status:LocalTaskStatus.Completed,Summary:{ } data}){
+                        DiagnosticOs.Text=data.Os;DiagnosticArch.Text=data.Architecture.ToString();DiagnosticCpu.Text=data.LogicalProcessors.ToString(CultureInfo.InvariantCulture);
+                        DiagnosticCard.Visibility=Visibility.Visible;ToolStatus.Text="Диагностика завершена.";
+                    }else ToolStatus.Text="Диагностика не выполнена: "+result.Status;
                 } finally { diagnosticBusy=false; }
             }).Task.ConfigureAwait(false);
         } catch(OperationCanceledException) when(Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) {
@@ -190,6 +210,7 @@ public partial class MainWindow : Window
         if(GamingCheck.IsChecked==true) return;
         var picker=new OpenFileDialog { CheckFileExists=true, Multiselect=false, Title="Выберите файл для просмотра свойств" };
         if(picker.ShowDialog(this)!=true || closing || GamingCheck.IsChecked==true || diagnosticBusy || adbCancellation!=null) return;
+        ClearDiagnosticCard();
         long lease=gate.GrantLocalLease(Permission.Files,TimeSpan.FromSeconds(15));
         try { if(gate.AllowsLease(Permission.Files,lease)) { var info=new FileInfo(picker.FileName); ToolStatus.Text=$"{info.Name}\nРазмер: {info.Length:N0} байт\nИзменён: {info.LastWriteTime:g}"; } }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { ToolStatus.Text="Не удалось прочитать свойства файла."; }
@@ -203,6 +224,7 @@ public partial class MainWindow : Window
         string scope=all?"всех мониторов":"основного монитора";
         if(MessageBox.Show(this,$"Сделать локальный снимок {scope}? Снимок может содержать личные данные.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
         if(closing||diagnosticBusy||GamingCheck.IsChecked==true||adbCancellation!=null)return;
+        ClearDiagnosticCard();
         long lease=gate.GrantLocalLease(Permission.Screen,TimeSpan.FromSeconds(15));
         try {
             if(!gate.AllowsLease(Permission.Screen,lease)) return;
@@ -222,6 +244,7 @@ public partial class MainWindow : Window
         if(closing||diagnosticBusy||GamingCheck.IsChecked==true||adbCancellation!=null)return;
         long generation=++operationGeneration;
         using var cancel=new CancellationTokenSource();adbCancellation=cancel;AdbButton.IsEnabled=false;
+        ClearDiagnosticCard();
         long lease=gate.GrantLocalLease(Permission.Adb,TimeSpan.FromSeconds(15));
         try{ToolStatus.Text="Чтение списка ADB...";var result=await AdbDiagnostics.ListDevices(picker.FileName,cancel.Token);if(!closing&&generation==operationGeneration&&gate.AllowsLease(Permission.Adb,lease)&&!cancel.IsCancellationRequested)ToolStatus.Text=result;}
         catch(OperationCanceledException){if(!closing&&generation==operationGeneration)ToolStatus.Text="ADB: отменено или истёк таймаут.";}

@@ -191,13 +191,26 @@
           <WrapPanel Margin="0,0,0,8"><TextBlock Text="Область снимка:" VerticalAlignment="Center" Margin="0,0,8,0"/><ComboBox x:Name="CaptureScope" SelectedIndex="0" MinWidth="190" AutomationProperties.Name="Область снимка"><ComboBoxItem Content="Основной монитор"/><ComboBoxItem Content="Все мониторы"/></ComboBox></WrapPanel>
           <UniformGrid Columns="2"><Button Content="Диагностика" Click="LocalDiagnostics"/><Button x:Name="CaptureButton" Content="Сохранить скриншот" Click="CaptureScreen" ToolTipService.ShowOnDisabled="True" ToolTip="Локальный снимок с вашим подтверждением"/><Button Content="Сведения о файле" Click="InspectFile"/><Button x:Name="AdbButton" Content="Устройства ADB" Click="ListAdb"/></UniformGrid>
           <TextBlock x:Name="ToolStatus" Text="Ожидание локального действия" Margin="0,8,0,0"/>
+          <Border x:Name="DiagnosticCard" Visibility="Collapsed" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,12,0,0">
+            <StackPanel>
+              <TextBlock Text="Результат диагностики" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+              <TextBlock Text="Операционная система" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock x:Name="DiagnosticOs" FontWeight="SemiBold" Margin="0,3,0,10"/>
+              <UniformGrid Columns="2"><StackPanel Margin="0,0,8,0"><TextBlock Text="Архитектура" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock x:Name="DiagnosticArch" FontWeight="SemiBold" Margin="0,3,0,0"/></StackPanel>
+                <StackPanel><TextBlock Text="Логические процессоры" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock x:Name="DiagnosticCpu" FontWeight="SemiBold" Margin="0,3,0,0"/></StackPanel></UniformGrid>
+            </StackPanel>
+          </Border>
           <Border BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,18,0,0">
             <StackPanel>
               <TextBlock Text="Локальный канал" FontSize="17" FontWeight="SemiBold"/>
               <TextBlock Text="Только проверка связи между процессами. Без разрешения на управление ПК. Канал действует не более 15 минут." Foreground="{DynamicResource Muted}" Margin="0,5,0,10"/>
               <UniformGrid Columns="2"><Button x:Name="StartHealthButton" Content="Запустить канал" Click="StartHealth"/><Button x:Name="StopHealthButton" Content="Остановить канал" Click="StopHealth" IsEnabled="False"/></UniformGrid>
               <TextBlock x:Name="HealthStatus" Text="Канал выключен" AutomationProperties.Name="Состояние локального канала"/>
-              <TextBox x:Name="HealthEndpoint" IsReadOnly="True" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.Name="Имя локального канала"/>
+              <StackPanel x:Name="EndpointActions" Visibility="Collapsed" Margin="0,10,0,0">
+                <TextBlock Text="Адрес локального канала (не разрешение на управление)" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,0,0,6"/>
+                <UniformGrid Columns="2"><Button x:Name="RevealEndpointButton" Content="Показать адрес" Click="RevealEndpoint"/><Button Content="Копировать адрес" Click="CopyEndpoint"/></UniformGrid>
+                <TextBox x:Name="HealthEndpoint" IsReadOnly="True" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.Name="Имя локального канала"/>
+                <TextBlock x:Name="EndpointFeedback" Foreground="{DynamicResource Muted}" FontSize="12"/>
+              </StackPanel>
             </StackPanel>
           </Border>
         </StackPanel>
