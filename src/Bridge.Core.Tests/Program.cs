@@ -51,5 +51,23 @@ leaseGate.SetGaming(true);leaseGate.SetGaming(false);
 Check(!leaseGate.AllowsLease(Permission.Screen,newLease),"gaming revokes lease permanently");
 long expiring=leaseGate.GrantLocalLease(Permission.Screen,TimeSpan.FromSeconds(10));clock.Advance(10);
 Check(!leaseGate.AllowsLease(Permission.Screen,expiring),"lease expires on monotonic clock");
+var taskGate=new SessionGate(clock);
+await using (var queue=new ReadOnlyTaskQueue(taskGate,2)) {
+    Check((await queue.EnqueueDiagnostics(0)).Status==LocalTaskStatus.Denied,"queue denies missing authorization");
+    long diagnosticLease=taskGate.GrantLocalLease(Permission.Diagnostics,TimeSpan.FromSeconds(10));
+    var diagnostic=await queue.EnqueueDiagnostics(diagnosticLease);
+    Check(diagnostic.Status==LocalTaskStatus.Completed && diagnostic.Summary is { LogicalProcessors: >0 },"queue returns real system diagnostics");
+    using var cancelled=new CancellationTokenSource();cancelled.Cancel();
+    Check((await queue.EnqueueDiagnostics(diagnosticLease,cancelled.Token)).Status==LocalTaskStatus.Cancelled,"queue rejects cancelled request");
+    queue.CancelAll();
+    Check((await queue.EnqueueDiagnostics(diagnosticLease)).Status==LocalTaskStatus.Denied,"queue stop revokes authorization");
+    long nextLease=taskGate.GrantLocalLease(Permission.Diagnostics,TimeSpan.FromSeconds(10));
+    Check((await queue.EnqueueDiagnostics(diagnosticLease)).Status==LocalTaskStatus.Denied,"queue old lease not revived");
+    Check((await queue.EnqueueDiagnostics(nextLease)).Status==LocalTaskStatus.Completed,"queue accepts new explicit grant");
+    clock.Advance(10);
+    Check((await queue.EnqueueDiagnostics(nextLease)).Status==LocalTaskStatus.Denied,"queue rejects expired lease");
+    await queue.DisposeAsync();
+    Check((await queue.EnqueueDiagnostics(nextLease)).Status==LocalTaskStatus.Cancelled,"queue closed rejects new work");
+}
 Console.WriteLine($"{count} checks passed");
 sealed class FakeTime : TimeProvider { long stamp; public override long TimestampFrequency=>1; public override long GetTimestamp()=>stamp; public void Advance(long seconds)=>stamp+=seconds; }
