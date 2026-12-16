@@ -1,0 +1,35 @@
+name: Export Claude audit files
+on:
+  push:
+    branches:
+      - exports/claude-design-audit-20261217
+permissions:
+  contents: write
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bridge-WPF-visual-evidence
+          run-id: 49917083839
+          github-token: ${{ github.token }}
+          path: /tmp/bridge-export/desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bridge-Remote-live-evidence
+          run-id: 49917323764
+          github-token: ${{ github.token }}
+          path: /tmp/bridge-export/remote
+      - run: python -m pip install --disable-pip-version-check reportlab pillow pypdf
+      - run: python build-audit-export.py
+      - name: Save files to export branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Bridge-screenshots.pdf H1R0-Bridge-Claude-Audit.zip
+          git commit -m "Publish Claude audit PDF and ZIP"
+          git push origin HEAD:exports/claude-design-audit-20261217
