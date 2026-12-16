@@ -53,11 +53,14 @@ public partial class MainWindow : Window
         LoadBindings();
         Deactivated += (_,_)=>{if(recording!=null)CancelRecord();};
         Closed += async (_,_)=>{closing=true;operationGeneration++;StopHealthHost("Канал выключен");adbCancellation?.Cancel();raw?.Dispose();raw=null;recordTimeout?.Stop();await taskQueue.DisposeAsync();};
+        bool themeLoadFailed=false;
         try { if (File.Exists(path)) { var loaded = JsonSerializer.Deserialize<ThemeSettings>(File.ReadAllText(path)); if (loaded is null || !loaded.Valid) throw new InvalidDataException(); settings = loaded; } }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { MessageText.Text = "Настройки не прочитаны; использованы стандартные значения."; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { themeLoadFailed=true; }
         StartText.Text = Format(settings.Start); EndText.Text = Format(settings.End);
+        if(themeLoadFailed)MessageText.Text="Настройки не прочитаны; использованы стандартные значения.";
         Apply(); timer.Tick += (_, _) => Apply(); timer.Start(); Closed += (_, _) => timer.Stop();
     }
+    private void OpenTools(object sender,RoutedEventArgs e)=>SelectPage("tools");
     private void NavigatePage(object sender,RoutedEventArgs e)
     {
         if(sender is RadioButton {Tag:string page})SelectPage(page);
@@ -78,8 +81,8 @@ public partial class MainWindow : Window
     {
         var now = DateTime.Now; bool dark = settings.IsDark(now.Hour * 60 + now.Minute, SystemDark());
         if (appliedDark != dark) {
-            string[] keys = ["Bg", "Surface", "Fg", "Muted", "Accent", "AccentText", "Outline"];
-            string[] values = dark ? ["#10111C", "#212230", "#F6F4FC", "#BDB9CE", "#C5ADFF", "#20143A", "#655C7D"] : ["#EEF0F7", "#FFFFFF", "#232136", "#55536B", "#6546AA", "#FFFFFF", "#A49DB5"];
+            string[] keys = ["Bg", "Surface", "Fg", "Muted", "Accent", "AccentText", "Outline", "ErrorFg"];
+            string[] values = dark ? ["#10111C", "#212230", "#F6F4FC", "#BDB9CE", "#C5ADFF", "#20143A", "#655C7D", "#FFB4BA"] : ["#EEF0F7", "#FFFFFF", "#232136", "#55536B", "#6546AA", "#FFFFFF", "#A49DB5", "#A42C49"];
             for (int i = 0; i < keys.Length; i++) Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(values[i]));
             appliedDark = dark;
         }
@@ -103,8 +106,8 @@ public partial class MainWindow : Window
         bool valid=TimeOnly.TryParseExact(StartText.Text,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out var a)
             && TimeOnly.TryParseExact(EndText.Text,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out var b) && a!=b;
         SaveScheduleButton.IsEnabled=valid;
-        foreach(var field in new[]{StartText,EndText})field.SetResourceReference(Control.BorderBrushProperty,valid?"Outline":"Danger");
-        MessageText.SetResourceReference(TextBlock.ForegroundProperty,valid?"Muted":"Danger");
+        foreach(var field in new[]{StartText,EndText})field.SetResourceReference(Control.BorderBrushProperty,valid?"Outline":"ErrorFg");
+        MessageText.SetResourceReference(TextBlock.ForegroundProperty,valid?"Muted":"ErrorFg");
         MessageText.Text=valid?"":"Введите разные значения времени в формате ЧЧ:ММ.";
     }
     private void SaveSchedule(object sender, RoutedEventArgs e)
@@ -129,6 +132,7 @@ public partial class MainWindow : Window
         healthHost=host;
         HealthEndpoint.Text=host.PipeName;HealthEndpoint.Visibility=Visibility.Visible;
         HealthStatus.Text="Локальный канал запущен. Только проверка связи.";
+        HomeHealthStatus.Text=HealthStatus.Text;
         StartHealthButton.IsEnabled=false;StopHealthButton.IsEnabled=true;
         _=ObserveHealthAsync(host);
     }
@@ -138,7 +142,7 @@ public partial class MainWindow : Window
         var host=healthHost;healthHost=null;
         if(host!=null)_=host.StopAsync(); // observer also awaits and handles the same stop task
         if(HealthStatus==null)return;
-        HealthStatus.Text=status;HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;
+        HealthStatus.Text=status;HomeHealthStatus.Text=status;HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;
         StartHealthButton.IsEnabled=!closing&&GamingCheck.IsChecked!=true;
         StopHealthButton.IsEnabled=false;
     }

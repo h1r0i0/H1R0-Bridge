@@ -63,8 +63,10 @@ internal static class Program
             Check(button.MinHeight>=36,"button minimum target height");
             Check(Named<TextBox>("StartText").Background is SolidColorBrush fieldDark && fieldDark.Color==Color.FromRgb(16,17,28),"dark field background resource");
             Check(((SolidColorBrush)w.Resources["Bg"]).Color==Color.FromRgb(16,17,28),"dark theme resource");
+            var field=Named<TextBox>("StartText");field.ApplyTemplate();Pump(w);
+            Check(field.Template.FindName("FieldShell",field) is Border {CornerRadius.TopLeft:8},"rounded theme-aware text field");
             Snapshot("desktop-dark-theme");
-            Go("NavHome");Snapshot("desktop-dark-top");
+            Go("NavHome");Check(Status("HomeHealthStatus")=="Канал выключен","overview reflects actual disabled channel");Snapshot("desktop-dark-top");
             Go("NavTools");Snapshot("desktop-dark-tools",true);
             Go("NavHotkeys");Snapshot("desktop-dark-bindings",true);
             Go("NavTheme");
@@ -93,7 +95,7 @@ internal static class Program
             Snapshot("desktop-diagnostics",true);
             Check(Status("HealthStatus").Contains("выключен"),"health IPC off by default");
             Click(Btn("Запустить канал"));
-            Check(Status("HealthStatus").Contains("запущен"),"explicit local health start");
+            Check(Status("HealthStatus").Contains("запущен")&&Status("HomeHealthStatus")==Status("HealthStatus"),"explicit local health start and real overview state");
             string endpoint=Named<TextBox>("HealthEndpoint").Text;
             Check(endpoint.StartsWith("H1R0-Bridge-health-"),"ephemeral endpoint visible");
             var ping=Task.Run(async()=>{
@@ -107,7 +109,7 @@ internal static class Program
             Check(ping.GetAwaiter().GetResult().Contains("health-only"),"desktop host responds over actual pipe");
             Snapshot("desktop-ipc-active",true);
             Click(Btn("Остановить канал"));
-            Check(Status("HealthStatus").Contains("остановлен")&&Named<TextBox>("HealthEndpoint").Text=="","explicit stop clears IPC endpoint");
+            Check(Status("HealthStatus").Contains("остановлен")&&Named<TextBox>("HealthEndpoint").Text==""&&Status("HomeHealthStatus")==Status("HealthStatus"),"explicit stop clears IPC endpoint and overview");
             Snapshot("desktop-ipc-stopped",true);
             Click(Btn("Запустить канал"));
             Check(Status("HealthStatus").Contains("запущен"),"IPC may be explicitly restarted");
@@ -125,6 +127,8 @@ internal static class Program
             Check(Named<ComboBox>("CaptureScope").SelectedIndex==1,"capture scope UI selected");
             Click(Btn("Запустить канал"));
             Named<CheckBox>("GamingCheck").IsChecked=true;Pump(w);
+            var gaming=Named<CheckBox>("GamingCheck");gaming.ApplyTemplate();Pump(w);
+            Check(gaming.Template.FindName("CheckMark",gaming) is System.Windows.Shapes.Path {Visibility:Visibility.Visible},"themed checkbox has checked mark");
             Check(!Named<Button>("StartHealthButton").IsEnabled&&Status("HealthStatus").Contains("игровом"),"game mode revokes local channel and blocks restart");
             Check(!Named<Button>("CaptureButton").IsEnabled&&!Named<ComboBox>("CaptureScope").IsEnabled&&Status("ToolStatus").Contains("заблокирован"),"gaming blocks screenshot controls and explains reason");
             Click(Btn("Сохранить скриншот"));Check(Status("ToolStatus").Contains("заблокирован"),"gaming handler still rejects synthetic click");
@@ -146,6 +150,9 @@ internal static class Program
             Go("NavTheme");Snapshot("desktop-narrow-theme",true);
             Go("NavTools");Snapshot("desktop-narrow-tools",true);
             Go("NavHotkeys");Snapshot("desktop-narrow-bindings",true);
+            Check(scroll.ScrollableHeight>0&&scroll.VerticalOffset>0,"narrow page scroll reaches lower controls");
+            var bar=Desc<System.Windows.Controls.Primitives.ScrollBar>(scroll).FirstOrDefault(b=>b.IsVisible);
+            Check(bar!=null&&bar.Template.FindName("PART_Track",bar)!=null,"actual themed vertical scroll track");
             Check(Named<RadioButton>("NavHotkeys").IsVisible&&Btn("Остановить всё").IsVisible,"persistent stop and navigation at minimum size");
             w.Close();w=null;
             w=new MainWindow();w.Show();Pump(w);
