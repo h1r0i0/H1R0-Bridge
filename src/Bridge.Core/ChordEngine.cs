@@ -19,6 +19,13 @@ public sealed class ChordEngine
         bindings[action]=chord;
         RebuildObserved(); Reset();
     }
+    // Avoid the general IEnumerable subset implementation in the input hot path.
+    private static bool AllPressed(HashSet<string> required, HashSet<string> pressed)
+    {
+        if(required.Count>pressed.Count)return false;
+        foreach(string key in required) if(!pressed.Contains(key))return false;
+        return true;
+    }
     public IReadOnlyList<string> Change(string key, bool pressed, bool synthetic = false)
     {
         if(synthetic || !observed.Contains(key)) return Array.Empty<string>();
@@ -26,7 +33,7 @@ public sealed class ChordEngine
         else { down.Remove(key); foreach(var pair in bindings) if(pair.Value.Contains(key)) fired.Remove(pair.Key); return Array.Empty<string>(); }
         List<string>? result = null;
         foreach(var pair in bindings)
-            if(pair.Value.IsSubsetOf(down) && fired.Add(pair.Key)) (result ??= new List<string>()).Add(pair.Key);
+            if(AllPressed(pair.Value,down) && fired.Add(pair.Key)) (result ??= new List<string>()).Add(pair.Key);
         return result is null ? Array.Empty<string>() : result;
     }
     public void Remove(string action) { bindings.Remove(action); RebuildObserved(); Reset(); }
