@@ -1,4 +1,6 @@
-# Bridge dual independent QA protocol
+# H1R0 universal dual independent QA protocol
+
+Mandatory for every current and future project. The Bridge inventory below is an example of platform-specific coverage; each project must enumerate its own complete inventory, including every applicable function and element. Roles, independence, evidence, comparisons and reset rules do not change.
 Status: assigned, no independent full cycle completed. Baseline development 648d15b4556a6d4844bd0794d432748c5e578aea. Target 1.0; functional and performance streaks 0/10.
 ## Responsibilities
 - QA lead: version the complete inventory, immutable build manifest and test plan, provide fixtures, assign distinct environments, deduplicate defect IDs; does not replace independent execution.
