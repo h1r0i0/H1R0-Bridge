@@ -152,5 +152,31 @@ await using(var host=Bridge.Core.Ipc.HealthPipeHost.StartLocal(TimeSpan.FromMill
     await host.Completion.WaitAsync(TimeSpan.FromSeconds(5));
     Check(!host.IsRunning,"IPC host expires without clients");
 }
+Check(!Bridge.Core.Ipc.HealthPipeClient.IsEndpoint("remote\\pipe"),"health client rejects arbitrary endpoint");
+Check(!Bridge.Core.Ipc.HealthPipeClient.IsEndpoint("H1R0-Bridge-health-"+new string('A',32)),"health client rejects noncanonical endpoint");
+Check(await Bridge.Core.Ipc.HealthPipeClient.CheckAsync(null)==Bridge.Core.Ipc.HealthCheckStatus.InvalidEndpoint,"health client invalid endpoint result");
+await using(var host=Bridge.Core.Ipc.HealthPipeHost.StartLocal(TimeSpan.FromSeconds(20))){
+    Check(Bridge.Core.Ipc.HealthPipeClient.IsEndpoint(host.PipeName),"health client accepts generated endpoint");
+    Check(await Bridge.Core.Ipc.HealthPipeClient.CheckAsync(host.PipeName)==Bridge.Core.Ipc.HealthCheckStatus.Healthy,"independent client real pipe health");
+    using var cancelled=new CancellationTokenSource();cancelled.Cancel();
+    Check(await Bridge.Core.Ipc.HealthPipeClient.CheckAsync(host.PipeName,cancelled.Token)==Bridge.Core.Ipc.HealthCheckStatus.Cancelled,"health client caller cancellation");
+    if(args.Length==1){
+        using var process=new System.Diagnostics.Process{StartInfo=new System.Diagnostics.ProcessStartInfo("dotnet"){
+            UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true}};
+        process.StartInfo.ArgumentList.Add(System.IO.Path.GetFullPath(args[0]));
+        process.StartInfo.ArgumentList.Add(host.PipeName);
+        if(!process.Start())throw new Exception("health CLI process failed to start");
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var stdout=process.StandardOutput.ReadToEndAsync(timeout.Token);
+        var stderr=process.StandardError.ReadToEndAsync(timeout.Token);
+        try{await process.WaitForExitAsync(timeout.Token);}
+        catch(OperationCanceledException){if(!process.HasExited)process.Kill(entireProcessTree:true);throw;}
+        string response=await stdout;string errors=await stderr;
+        using var json=System.Text.Json.JsonDocument.Parse(response);
+        Check(process.ExitCode==0&&errors.Length==0&&json.RootElement.GetProperty("status").GetString()=="Healthy","separate health CLI real pipe roundtrip");
+    }
+    await host.StopAsync();
+    Check(await Bridge.Core.Ipc.HealthPipeClient.CheckAsync(host.PipeName)==Bridge.Core.Ipc.HealthCheckStatus.Unavailable,"stopped endpoint becomes unavailable");
+}
 Console.WriteLine($"{count} checks passed");
 sealed class FakeTime : TimeProvider { long stamp; public override long TimestampFrequency=>1; public override long GetTimestamp()=>stamp; public void Advance(long seconds)=>stamp+=seconds; }
