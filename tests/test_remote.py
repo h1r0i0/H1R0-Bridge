@@ -5,11 +5,11 @@ import unittest
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'remote'))
-from server import Session,make_handler
+from server import Session,make_handler,BoundedLoopbackServer
 
 class RemoteTests(unittest.TestCase):
     def setUp(self):
-        self.s=Session(); self.http=ThreadingHTTPServer(('127.0.0.1',0),make_handler(self.s,0)); self.port=self.http.server_port; self.http.RequestHandlerClass=make_handler(self.s,self.port)
+        self.s=Session(); self.http=BoundedLoopbackServer(('127.0.0.1',0),make_handler(self.s,0)); self.port=self.http.server_port; self.http.RequestHandlerClass=make_handler(self.s,self.port)
         self.thread=threading.Thread(target=self.http.serve_forever,kwargs={'poll_interval':.02},daemon=True); self.thread.start()
     def tearDown(self): self.http.shutdown();self.http.server_close();self.thread.join()
     def request(self,path,token=None,method='GET',host=None,origin=None):
@@ -62,3 +62,38 @@ class RemoteTests(unittest.TestCase):
         self.assertTrue(self.s.authorized(auth))
     def test_cross_origin_get_denied(self):
         self.assertEqual(self.request('/api/status',self.s.token,origin='https://evil.test')[0],403)
+
+
+class BoundedServerTests(unittest.TestCase):
+    def test_external_binding_rejected(self):
+        with self.assertRaises(ValueError):
+            BoundedLoopbackServer(('0.0.0.0', 0), make_handler(Session(),0))
+    def test_invalid_connection_limit_rejected(self):
+        with self.assertRaises(ValueError):
+            BoundedLoopbackServer(('127.0.0.1', 0), make_handler(Session(),0), max_connections=0)
+    def test_socket_timeout_configured(self):
+        import socket
+        with BoundedLoopbackServer(('127.0.0.1', 0), make_handler(Session(),0), socket_timeout=0.25) as server:
+            with socket.create_connection(server.server_address, timeout=1) as peer:
+                sock, addr = server.get_request()
+                try: self.assertEqual(sock.gettimeout(), 0.25)
+                finally: server.close_request(sock)
+    def test_connection_limit_rejects_excess(self):
+        from unittest.mock import patch
+        with BoundedLoopbackServer(('127.0.0.1',0), make_handler(Session(),0), max_connections=1) as server:
+            self.assertTrue(server._slots.acquire(blocking=False))
+            try:
+                with patch.object(server,'shutdown_request') as closed:
+                    req=object()
+                    server.process_request(req, ('127.0.0.1', 1))
+                    closed.assert_called_once_with(req)
+            finally: server._slots.release()
+    def test_worker_releases_slot(self):
+        from unittest.mock import patch
+        with BoundedLoopbackServer(('127.0.0.1',0), make_handler(Session(),0), max_connections=1) as server:
+            self.assertTrue(server._slots.acquire(blocking=False))
+            with patch.object(ThreadingHTTPServer,'process_request_thread',side_effect=RuntimeError('fixture')):
+                with self.assertRaises(RuntimeError):
+                    server.process_request_thread(object(), ('127.0.0.1', 1))
+            self.assertTrue(server._slots.acquire(blocking=False))
+            server._slots.release()

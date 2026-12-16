@@ -34,6 +34,45 @@ class Session:
             self.token = ''
             return True
 
+class BoundedLoopbackServer(ThreadingHTTPServer):
+    """Bound concurrent connections and idle sockets for the local prototype."""
+    daemon_threads = True
+    block_on_close = False
+    request_queue_size = 8
+
+    def __init__(self, address, handler, *, max_connections=8, socket_timeout=5.0):
+        if address[0] != '127.0.0.1':
+            raise ValueError('Only IPv4 loopback is supported')
+        if type(max_connections) is not int or not 1 <= max_connections <= 32:
+            raise ValueError('Invalid connection limit')
+        if not isinstance(socket_timeout, (float, int)) or not 0 < socket_timeout <= 30:
+            raise ValueError('Invalid socket timeout')
+        self._slots = threading.BoundedSemaphore(max_connections)
+        self.socket_timeout = socket_timeout
+        super().__init__(address, handler)
+
+    def get_request(self):
+        request, address = super().get_request()
+        request.settimeout(self.socket_timeout)
+        return request, address
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
+
 def make_handler(session, port):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_): pass # No sensitive request logging.
@@ -74,7 +113,7 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=8765); args=parser.parse_args()
     if not 1024 <= args.port <= 65535: parser.error('port must be 1024–65535')
     session=Session()
-    with ThreadingHTTPServer(('127.0.0.1',args.port),make_handler(session,args.port)) as server:
+    with BoundedLoopbackServer(('127.0.0.1',args.port),make_handler(session,args.port)) as server:
         print(f'http://127.0.0.1:{args.port}/\nОдноразовый на запуск токен (15 минут): {session.token}\nCtrl+C для остановки. Не публиковать в сеть.',flush=True)
         try: server.serve_forever()
         except KeyboardInterrupt: pass
