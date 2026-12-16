@@ -1,7 +1,7 @@
 """Real loopback HTTP + Chromium; mobile viewport, not a physical phone."""
 import argparse, sys, threading
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'remote'))
 from server import Session, BoundedLoopbackServer, make_handler
@@ -28,10 +28,10 @@ def main(out):
             def tab(name): page.locator('#tab-'+name).click()
             check(page.locator('#headline').inner_text()=='Ожидание связи','initial disconnected');shot('remote-disconnected')
             connect('invalid-fixture-token')
-            page.wait_for_function("document.querySelector('#status').textContent.includes('401')")
+            expect(page.locator('#status')).to_contain_text('401')
             check(page.locator('#token').input_value()=='','invalid token rejected by actual server');shot('remote-invalid-token')
             connect(s.token)
-            page.wait_for_function("document.querySelector('#headline').textContent==='Связь установлена'")
+            expect(page.locator('#headline')).to_have_text('Связь установлена')
             check(page.locator('#os').inner_text()!='—' and page.locator('#arch').inner_text()!='—','actual server diagnostics')
             check(page.locator('#lease').is_visible(),'live lease countdown')
             check(page.locator('#token').input_value()=='','valid token cleared');shot('remote-live-dark')
@@ -46,8 +46,8 @@ def main(out):
             check(s.token not in page.locator('#events').inner_text(),'no token in history');shot('remote-history')
             page.locator('#clear-history').click();check('пока нет' in page.locator('#events').inner_text(),'history cleared')
             tab('home');page.locator('#disconnect').click();check(s.authorized('Bearer '+s.token),'local disconnect keeps server token');shot('remote-local-disconnect')
-            token=s.token;connect(token);page.wait_for_function("document.querySelector('#headline').textContent==='Связь установлена'")
-            page.locator('#revoke').click();page.wait_for_function("document.querySelector('#status').textContent==='Сессия отозвана.'")
+            token=s.token;connect(token);expect(page.locator('#headline')).to_have_text('Связь установлена')
+            page.locator('#revoke').click();expect(page.locator('#status')).to_have_text('Сессия отозвана.')
             check(not s.authorized('Bearer '+token),'actual server revocation');shot('remote-revoked')
             check(not errors,'no JS exceptions')
             check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),'no horizontal overflow')
