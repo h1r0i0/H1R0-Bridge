@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Bridge.Core;
+using Bridge.Core.Ipc;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 
@@ -32,6 +33,7 @@ public partial class MainWindow : Window
     private readonly ReadOnlyTaskQueue taskQueue;
     private bool closing;
     private bool diagnosticBusy;
+    private HealthPipeHost? healthHost;
     private long operationGeneration;
     private readonly ChordEngine chords = new();
     private RawChordInput? raw;
@@ -50,7 +52,7 @@ public partial class MainWindow : Window
         SelectPage("home");
         LoadBindings();
         Deactivated += (_,_)=>{if(recording!=null)CancelRecord();};
-        Closed += async (_,_)=>{closing=true;operationGeneration++;adbCancellation?.Cancel();raw?.Dispose();raw=null;recordTimeout?.Stop();await taskQueue.DisposeAsync();};
+        Closed += async (_,_)=>{closing=true;operationGeneration++;StopHealthHost("Канал выключен");adbCancellation?.Cancel();raw?.Dispose();raw=null;recordTimeout?.Stop();await taskQueue.DisposeAsync();};
         try { if (File.Exists(path)) { var loaded = JsonSerializer.Deserialize<ThemeSettings>(File.ReadAllText(path)); if (loaded is null || !loaded.Valid) throw new InvalidDataException(); settings = loaded; } }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { MessageText.Text = "Настройки не прочитаны; использованы стандартные значения."; }
         StartText.Text = Format(settings.Start); EndText.Text = Format(settings.End);
@@ -96,15 +98,50 @@ public partial class MainWindow : Window
         if (!TimeOnly.TryParseExact(StartText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) || !TimeOnly.TryParseExact(EndText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || start == end) { MessageText.Text = "Введите разные значения времени в формате ЧЧ:ММ."; return; }
         Persist(new(BridgeThemeMode.Schedule, start.Hour * 60 + start.Minute, end.Hour * 60 + end.Minute));
     }
-    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true)adbCancellation?.Cancel(); if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(ToolStatus != null) ToolStatus.Text = "Разрешения отозваны при смене игрового режима."; }
+    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true){StopHealthHost("Канал остановлен в игровом режиме");adbCancellation?.Cancel();} if(StartHealthButton!=null)StartHealthButton.IsEnabled=GamingCheck.IsChecked!=true&&healthHost==null; if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(ToolStatus != null) ToolStatus.Text = "Разрешения отозваны при смене игрового режима."; }
     private void StopLocal(object sender, RoutedEventArgs e)
     {
-        operationGeneration++; taskQueue.CancelAll(); adbCancellation?.Cancel();
+        operationGeneration++; taskQueue.CancelAll(); StopHealthHost("Канал остановлен"); adbCancellation?.Cancel();
         inputGeneration++;
         if(HotkeyCheck.IsChecked==true) HotkeyCheck.IsChecked=false;
         else { raw?.Dispose(); raw=null; CancelRecord(); }
         ToolStatus.Text = "Локальная сессия остановлена; наблюдение отключено.";
         SelectPage("tools");
+    }
+    private void StartHealth(object sender,RoutedEventArgs e)
+    {
+        if(closing || healthHost!=null || GamingCheck.IsChecked==true)return;
+        var host=HealthPipeHost.StartLocal(TimeSpan.FromMinutes(15));
+        healthHost=host;
+        HealthEndpoint.Text=host.PipeName;HealthEndpoint.Visibility=Visibility.Visible;
+        HealthStatus.Text="Локальный канал запущен. Только проверка связи.";
+        StartHealthButton.IsEnabled=false;StopHealthButton.IsEnabled=true;
+        _=ObserveHealthAsync(host);
+    }
+    private void StopHealth(object sender,RoutedEventArgs e)=>StopHealthHost("Канал остановлен");
+    private void StopHealthHost(string status)
+    {
+        var host=healthHost;healthHost=null;
+        if(host!=null)_=host.StopAsync(); // observer also awaits and handles the same stop task
+        if(HealthStatus==null)return;
+        HealthStatus.Text=status;HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;
+        StartHealthButton.IsEnabled=!closing&&GamingCheck.IsChecked!=true;
+        StopHealthButton.IsEnabled=false;
+    }
+    private async Task ObserveHealthAsync(HealthPipeHost host)
+    {
+        bool failed=false;
+        try {await host.Completion.ConfigureAwait(false);}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception){failed=true;}
+        try {await host.StopAsync().ConfigureAwait(false);}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception){failed=true;}
+        if(Dispatcher.HasShutdownStarted||Dispatcher.HasShutdownFinished)return;
+        try {
+            await Dispatcher.InvokeAsync(()=>{
+                if(!closing&&ReferenceEquals(healthHost,host))
+                    StopHealthHost(failed?"Не удалось поддерживать локальный канал.":"Срок действия канала истёк.");
+            }).Task.ConfigureAwait(false);
+        } catch(OperationCanceledException) when(Dispatcher.HasShutdownStarted||Dispatcher.HasShutdownFinished){}
     }
     private async void LocalDiagnostics(object sender, RoutedEventArgs e)
     {

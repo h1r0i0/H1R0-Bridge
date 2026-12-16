@@ -82,6 +82,27 @@ internal static class Program
             WaitUntil(w,()=>Status("ToolStatus").Contains("Архитектура"),"diagnostic queue completion");
             Check(Status("ToolStatus").Contains("Архитектура")&&Status("ToolStatus").Contains("процессоров"),"actual local system diagnostics");
             Snapshot("desktop-diagnostics",true);
+            Check(Status("HealthStatus").Contains("выключен"),"health IPC off by default");
+            Click(Btn("Запустить канал"));
+            Check(Status("HealthStatus").Contains("запущен"),"explicit local health start");
+            string endpoint=Named<TextBox>("HealthEndpoint").Text;
+            Check(endpoint.StartsWith("H1R0-Bridge-health-"),"ephemeral endpoint visible");
+            var ping=Task.Run(async()=>{
+                using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var client=new System.IO.Pipes.NamedPipeClientStream(".",endpoint,System.IO.Pipes.PipeDirection.InOut,System.IO.Pipes.PipeOptions.Asynchronous|System.IO.Pipes.PipeOptions.CurrentUserOnly);
+                await client.ConnectAsync(deadline.Token);
+                await Bridge.Core.Ipc.HealthPipe.WriteFrameAsync(client,"""{"v":1,"op":"health"}"""u8.ToArray(),deadline.Token);
+                return System.Text.Encoding.UTF8.GetString(await Bridge.Core.Ipc.HealthPipe.ReadFrameAsync(client,deadline.Token));
+            });
+            WaitUntil(w,()=>ping.IsCompleted,"actual desktop health pipe response");
+            Check(ping.GetAwaiter().GetResult().Contains("health-only"),"desktop host responds over actual pipe");
+            Snapshot("desktop-ipc-active",true);
+            Click(Btn("Остановить канал"));
+            Check(Status("HealthStatus").Contains("остановлен")&&Named<TextBox>("HealthEndpoint").Text=="","explicit stop clears IPC endpoint");
+            Snapshot("desktop-ipc-stopped",true);
+            Click(Btn("Запустить канал"));
+            Check(Status("HealthStatus").Contains("запущен"),"IPC may be explicitly restarted");
+
             var diagnosticButton=Desc<Button>(root).Single(b=>Equals(b.Content,"Диагностика")&&b.Tag==null);
             // Raise without pumping to keep the async completion on the dispatcher queue.
             diagnosticButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,diagnosticButton));
@@ -89,10 +110,13 @@ internal static class Program
             stopButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,stopButton));
             WaitUntil(w,()=> !(bool)typeof(MainWindow).GetField("diagnosticBusy",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(w)!,"stopped diagnostics settled");
             Check(Status("ToolStatus").Contains("остановлена"),"stop status survives queued diagnostic completion");
+            Check(Status("HealthStatus").Contains("остановлен")&&Named<TextBox>("HealthEndpoint").Text=="","emergency stop also closes health host");
             Snapshot("desktop-diagnostic-stop",true);
             Named<ComboBox>("CaptureScope").SelectedIndex=1;Pump(w);
             Check(Named<ComboBox>("CaptureScope").SelectedIndex==1,"capture scope UI selected");
+            Click(Btn("Запустить канал"));
             Named<CheckBox>("GamingCheck").IsChecked=true;Pump(w);
+            Check(!Named<Button>("StartHealthButton").IsEnabled&&Status("HealthStatus").Contains("игровом"),"game mode revokes local channel and blocks restart");
             Click(Btn("Сохранить скриншот"));Check(Status("ToolStatus").Contains("заблокирован"),"gaming blocks screenshot before dialogs");
             Snapshot("desktop-gaming-block",true);
             Named<CheckBox>("GamingCheck").IsChecked=false;
