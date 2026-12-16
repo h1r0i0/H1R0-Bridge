@@ -3,7 +3,8 @@ const $=id=>document.getElementById(id);let token='',phase='idle',deadline=0,wal
 const mins=s=>/^([01]\d|2[0-3]):[0-5]\d$/.test(s)?Number(s.slice(0,2))*60+Number(s.slice(3)):null;
 let cfg={mode:'system',start:'08:00',end:'20:00'};
 try{const v=JSON.parse(localStorage.getItem('bridge-theme')||'null');if(v&&['system','light','dark','schedule'].includes(v.mode)&&mins(v.start)!==null&&mins(v.end)!==null&&v.start!==v.end)cfg=v;}catch{}
-function apply(){const now=new Date(),m=now.getHours()*60+now.getMinutes(),a=mins(cfg.start),b=mins(cfg.end),light=a<b?m>=a&&m<b:m>=a||m<b;document.documentElement.dataset.theme=(cfg.mode==='dark'||(cfg.mode==='system'&&media.matches)||(cfg.mode==='schedule'&&!light))?'dark':'light';$('schedule').hidden=cfg.mode!=='schedule';}
+let themeFrame=0;
+function apply(){const now=new Date(),m=now.getHours()*60+now.getMinutes(),a=mins(cfg.start),b=mins(cfg.end),light=a<b?m>=a&&m<b:m>=a||m<b;const root=document.documentElement,next=(cfg.mode==='dark'||(cfg.mode==='system'&&media.matches)||(cfg.mode==='schedule'&&!light))?'dark':'light';if(root.dataset.theme!==next){root.classList.add('theme-switching');root.dataset.theme=next;cancelAnimationFrame(themeFrame);themeFrame=requestAnimationFrame(()=>{themeFrame=requestAnimationFrame(()=>root.classList.remove('theme-switching'));});}$('schedule').hidden=cfg.mode!=='schedule';}
 function save(){try{localStorage.setItem('bridge-theme',JSON.stringify(cfg));$('theme-status').textContent='Настройки сохранены.';}catch{$('theme-status').textContent='Настройки действуют до закрытия вкладки.';}apply();}
 $('mode').value=cfg.mode;$('start').value=cfg.start;$('end').value=cfg.end;
 $('mode').onchange=()=>{cfg.mode=$('mode').value;save();};$('theme').onclick=()=>{cfg.mode=document.documentElement.dataset.theme==='dark'?'light':'dark';$('mode').value=cfg.mode;save();};$('save-schedule').onclick=()=>{const a=$('start').value,b=$('end').value;if(mins(a)===null||mins(b)===null||a===b){$('theme-status').textContent='Укажите два разных времени.';return;}cfg={mode:'schedule',start:a,end:b};save();};media.addEventListener('change',apply);setInterval(apply,15000);apply();
@@ -12,7 +13,9 @@ tabs.forEach((name,i)=>{const t=$('tab-'+name);t.onclick=()=>navigate(name);t.on
 function drawEvents(){$('events').replaceChildren();for(const line of events.length?events:['Событий пока нет.']){const li=document.createElement('li');li.textContent=line;$('events').append(li);}}
 function log(text){events.unshift(new Date().toLocaleTimeString('ru-RU')+' — '+text);events=events.slice(0,30);drawEvents();}$('clear-history').onclick=()=>{events=[];drawEvents();};
 // Session state is authoritative; old network responses cannot revive a stopped UI.
+function setCoreState(state){$('connection-hero').dataset.state=state;}
 function display(data){
+  setCoreState(data?'connected':'idle');
   $('headline').textContent=data?'Связь установлена':'Ожидание связи';
   $('connection').textContent=data?'Локальная сессия':'Не подключено';
   $('dot').classList.toggle('online',!!data);
@@ -32,7 +35,7 @@ function invalidate(){
 function disconnect(message,event){
   invalidate();token='';deadline=0;wallDeadline=0;$('token').value='';
   display(null);$('remaining').textContent='—';$('lease-progress').value=0;
-  $('status').textContent=message;if(event)log(event);controls();
+  $('status').textContent=message;if(event)log(event);if(event==='Ошибка подключения'||event==='Отзыв не подтверждён')setCoreState('error');controls();
 }
 function expired(){
   return !!deadline && Math.min(deadline-performance.now(),wallDeadline-Date.now())<=0;
@@ -60,6 +63,7 @@ async function refresh(quiet=false){
   const id=++generation, credential=token, controller=new AbortController();
   active=controller;phase='refreshing';controls();
   const started=performance.now(), wallStarted=Date.now();
+  if(!deadline){setCoreState('checking');$('headline').textContent='Проверка связи';$('connection').textContent='Ожидаем ответ сервера';}
   if(!quiet)$('status').textContent='Проверка локальной связи...';
   try{
     const data=await request('/api/status','GET',credential,controller);
@@ -99,7 +103,7 @@ $('revoke').onclick=async()=>{
   const id=++generation,controller=new AbortController();
   active=controller;phase='revoking';controls();
   // Clear positive connection state immediately; success requires the server reply.
-  display(null);deadline=0;wallDeadline=0;$('status').textContent='Отзыв доступа...';
+  display(null);setCoreState('revoking');deadline=0;wallDeadline=0;$('status').textContent='Отзыв доступа...';
   try{
     await request('/api/revoke','POST',credential,controller);
     if(id===generation)disconnect('Сессия отозвана.','Сессия отозвана');
