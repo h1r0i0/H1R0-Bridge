@@ -30,5 +30,14 @@ class GateTests(unittest.TestCase):
             self.assertEqual(check(data,'0.1',p),[])
             self.assertTrue(check(data,'0.2',p))
     def test_real_gate_fails(self):
-        data=json.loads((ROOT/'docs/RELEASE_GATE.json').read_text())
+        data=json.loads((ROOT/'docs/RELEASE_GATE.json').read_text(encoding='utf-8'))
         self.assertTrue(check(data,'1.0'))
+
+    def test_cli_reads_utf8_on_windows(self):
+        import os
+        import subprocess
+        env = dict(os.environ, PYTHONUTF8='0', PYTHONIOENCODING='utf-8')
+        result = subprocess.run([sys.executable, str(ROOT/'tools/release_gate.py'), '--target', '1.0'], cwd=ROOT, env=env, encoding='utf-8', capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('Target 1.0: NOT READY', result.stdout)
+        self.assertNotIn('Traceback', result.stderr)

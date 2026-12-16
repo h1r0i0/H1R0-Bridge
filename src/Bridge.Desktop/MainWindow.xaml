@@ -27,6 +27,7 @@
       <Border Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,16,0,0">
         <StackPanel><TextBlock Text="Локальные инструменты" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <CheckBox x:Name="GamingCheck" Content="Игровой режим — запрет захвата" Checked="GamingChanged" Unchecked="GamingChanged" Foreground="{DynamicResource Fg}" Margin="0,0,0,12"/>
+          <WrapPanel Margin="0,0,0,8"><TextBlock Text="Область снимка:" VerticalAlignment="Center" Margin="0,0,8,0"/><ComboBox x:Name="CaptureScope" SelectedIndex="0" MinWidth="190" AutomationProperties.Name="Область снимка"><ComboBoxItem Content="Основной монитор"/><ComboBoxItem Content="Все мониторы"/></ComboBox></WrapPanel>
           <WrapPanel><Button Content="Диагностика" Click="LocalDiagnostics"/><Button Content="Сохранить скриншот" Click="CaptureScreen"/><Button Content="Сведения о файле" Click="InspectFile"/><Button x:Name="AdbButton" Content="Устройства ADB" Click="ListAdb"/><Button Content="Остановить" Click="StopLocal"/></WrapPanel>
           <TextBlock x:Name="ToolStatus" Text="Ожидание локального действия" Margin="0,8,0,0"/>
         </StackPanel>

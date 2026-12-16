@@ -38,7 +38,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", choices=IDS)
     args = parser.parse_args()
-    data = json.loads((ROOT / "docs/RELEASE_GATE.json").read_text())
+    data = json.loads((ROOT / "docs/RELEASE_GATE.json").read_text(encoding='utf-8'))
     target = args.target or data["target"]
     failures = check(data, target)
     for row in failures:

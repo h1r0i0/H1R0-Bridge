@@ -99,15 +99,18 @@ public partial class MainWindow : Window
     {
         if(adbCancellation!=null)return;
         if(GamingCheck.IsChecked==true) { ToolStatus.Text="Захват заблокирован в игровом режиме."; return; }
-        if(MessageBox.Show(this,"Сделать локальный снимок основного экрана? Снимок может содержать личные данные.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
+        bool all = CaptureScope.SelectedIndex==1;
+        string scope=all?"всех мониторов":"основного монитора";
+        if(MessageBox.Show(this,$"Сделать локальный снимок {scope}? Снимок может содержать личные данные.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
+        if(GamingCheck.IsChecked==true||adbCancellation!=null)return;
         gate.GrantLocal(Permission.Screen,TimeSpan.FromSeconds(15));
         try {
             if(!gate.Allows(Permission.Screen)) return;
-            var image=LocalCapture.Primary();
+            var image=LocalCapture.Capture(all);
             var picker=new SaveFileDialog { Filter="PNG|*.png",DefaultExt=".png",AddExtension=true,FileName=$"bridge-{DateTime.Now:yyyyMMdd-HHmmss}.png",OverwritePrompt=false };
-            if(picker.ShowDialog(this)==true && gate.Allows(Permission.Screen)) { LocalCapture.SavePng(image,picker.FileName); ToolStatus.Text="Снимок сохранён локально."; }
+            if(picker.ShowDialog(this)==true && gate.Allows(Permission.Screen)) { LocalCapture.SavePng(image,picker.FileName); ToolStatus.Text=$"Снимок {scope} сохранён локально."; }
             else ToolStatus.Text="Сохранение отменено или истекло разрешение.";
-        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { ToolStatus.Text="Не удалось сохранить снимок. Выберите новый файл; существующие не перезаписываются."; }
+        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { ToolStatus.Text="Не удалось сохранить снимок. Проверьте разрешение и выберите новый файл."; }
         finally { gate.Stop(); }
     }
     private async void ListAdb(object sender,RoutedEventArgs e)
