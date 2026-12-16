@@ -14,3 +14,13 @@ progress::-webkit-progress-value{background:var(--accent);border-radius:8px}
 progress::-moz-progress-bar{background:var(--accent);border-radius:8px}
 /* Do not animate authorization indicators or deadline values: safety state is immediate. */
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}button:enabled:active{transform:none}}
+
+/* DQM-01/04/07: finite state-driven feedback. Safety states are immediate.
+   Palette changes are atomic until a contrast-verified crossfade exists. */
+.theme-switching *, .theme-switching *::before, .theme-switching *::after{transition:none!important;animation:none!important}
+.hero[data-state=checking] .orb{animation:core-check 240ms var(--motion-ease) 1}
+.hero[data-state=connected] .orb{animation:core-connected 320ms var(--motion-ease) 1}
+.hero[data-state=error] .orbit{border-color:var(--danger)}
+@keyframes core-check{0%{transform:scale(1)}50%{transform:scale(.94)}100%{transform:scale(1)}}
+@keyframes core-connected{0%{transform:scale(1)}55%{transform:scale(1.055)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.hero .orb{animation:none!important}}
