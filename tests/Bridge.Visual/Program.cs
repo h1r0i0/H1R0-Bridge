@@ -19,7 +19,8 @@ internal static class Program
         try {
             w=new MainWindow { Width=900, Height=700, Left=0, Top=0 };
             w.Show(); Pump(w);
-            var scroll=(ScrollViewer)w.Content;
+            var root=(Grid)w.Content;
+            var scroll=(ScrollViewer)w.FindName("ContentScroll");
             void Check(bool ok,string name){if(!ok)throw new Exception(name);checks.Add(name);Console.WriteLine("PASS "+name);}
             T Named<T>(string name) where T:FrameworkElement => (T)(w.FindName(name)??throw new Exception(name));
             string Status(string name)=>Named<TextBlock>(name).Text;
@@ -28,18 +29,25 @@ internal static class Program
                 for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)
                     foreach(var child in Desc<T>(VisualTreeHelper.GetChild(root,i)))yield return child;
             }
-            Button Btn(string caption)=>Desc<Button>(scroll).Single(b=>Equals(b.Content,caption));
+            Button Btn(string caption)=>Desc<Button>(root).Single(b=>Equals(b.Content,caption));
             void Click(Button b){b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,b));Pump(w);}
+            void Go(string page){
+                var nav=Named<RadioButton>(page);
+                nav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,nav));Pump(w);
+                Check(nav.IsChecked==true,"navigation selected "+page);
+            }
             void Snapshot(string name,bool bottom=false){
                 if(bottom)scroll.ScrollToEnd();else scroll.ScrollToHome();
                 Pump(w);
-                var width=(int)Math.Ceiling(scroll.ActualWidth);var height=(int)Math.Ceiling(scroll.ActualHeight);
+                var width=(int)Math.Ceiling(root.ActualWidth);var height=(int)Math.Ceiling(root.ActualHeight);
                 if(width<100||height<100)throw new Exception("WPF layout missing");
                 var bmp=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
-                bmp.Render(scroll);
+                bmp.Render(root);
                 var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
                 using var f=File.Create(Path.Combine(output,name+".png"));enc.Save(f);
             }
+            Check(Named<Border>("HomePage").IsVisible&&!Named<Border>("ThemePage").IsVisible,"home page initially selected");
+            Go("NavTheme");
             Click(Btn("Тёмная"));
             var button=Btn("Тёмная");button.ApplyTemplate();Pump(w);
             var border=button.Template.FindName("Shell",button) as Border;
@@ -47,11 +55,19 @@ internal static class Program
             Check(button.MinHeight>=36,"button minimum target height");
             Check(Named<TextBox>("StartText").Background is SolidColorBrush fieldDark && fieldDark.Color==Color.FromRgb(16,17,28),"dark field background resource");
             Check(((SolidColorBrush)w.Resources["Bg"]).Color==Color.FromRgb(16,17,28),"dark theme resource");
-            Snapshot("desktop-dark-top");Snapshot("desktop-dark-tools",true);
+            Snapshot("desktop-dark-theme");
+            Go("NavHome");Snapshot("desktop-dark-top");
+            Go("NavTools");Snapshot("desktop-dark-tools",true);
+            Go("NavHotkeys");Snapshot("desktop-dark-bindings",true);
+            Go("NavTheme");
             Click(Btn("Светлая"));
             Check(((SolidColorBrush)w.Resources["Bg"]).Color==Color.FromRgb(238,240,247),"light theme resource");
             Check(Named<TextBox>("StartText").Background is SolidColorBrush fieldLight && fieldLight.Color==Color.FromRgb(238,240,247),"light field background resource");
-            Snapshot("desktop-light-top");Snapshot("desktop-light-tools",true);
+            Snapshot("desktop-light-theme");
+            Go("NavHome");Snapshot("desktop-light-top");
+            Go("NavTools");Snapshot("desktop-light-tools",true);
+            Go("NavHotkeys");Snapshot("desktop-light-bindings",true);
+            Go("NavTheme");
             Click(Btn("Переключить тему"));Check(Status("StatusText").Contains("Тёмная"),"theme toggle");
             Click(Btn("Системная"));Check(Status("StatusText").Contains("Системная"),"system theme");
             Named<TextBox>("StartText").Text="08:00";Named<TextBox>("EndText").Text="08:00";
@@ -61,11 +77,12 @@ internal static class Program
             Click(Btn("Сохранить расписание"));Check(Status("StatusText").Contains("По времени")&&Status("MessageText").Contains("сохранены"),"overnight schedule saved");
             Snapshot("desktop-schedule");
             Click(Btn("Тёмная"));
-            Click(Desc<Button>(scroll).Single(b=>Equals(b.Content,"Диагностика")&&b.Tag==null));
+            Go("NavTools");
+            Click(Desc<Button>(root).Single(b=>Equals(b.Content,"Диагностика")&&b.Tag==null));
             WaitUntil(w,()=>Status("ToolStatus").Contains("Архитектура"),"diagnostic queue completion");
             Check(Status("ToolStatus").Contains("Архитектура")&&Status("ToolStatus").Contains("процессоров"),"actual local system diagnostics");
             Snapshot("desktop-diagnostics",true);
-            var diagnosticButton=Desc<Button>(scroll).Single(b=>Equals(b.Content,"Диагностика")&&b.Tag==null);
+            var diagnosticButton=Desc<Button>(root).Single(b=>Equals(b.Content,"Диагностика")&&b.Tag==null);
             // Raise without pumping to keep the async completion on the dispatcher queue.
             diagnosticButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,diagnosticButton));
             var stopButton=Btn("Остановить всё");
@@ -79,11 +96,18 @@ internal static class Program
             Click(Btn("Сохранить скриншот"));Check(Status("ToolStatus").Contains("заблокирован"),"gaming blocks screenshot before dialogs");
             Snapshot("desktop-gaming-block",true);
             Named<CheckBox>("GamingCheck").IsChecked=false;
+            Go("NavHotkeys");
             Click(Btn("Вызов окна"));Check(Status("HotkeyStatus").Contains("наблюдение"),"hotkey recording requires explicit observation");
             Click(Btn("Сбросить бинды"));Check(Status("HotkeyStatus").Contains("show:"),"reset bindings");
             Snapshot("desktop-bindings",true);
             Click(Btn("Остановить всё"));Check(Status("ToolStatus").Contains("остановлена")&&Named<CheckBox>("HotkeyCheck").IsChecked!=true,"emergency stop state");
             Snapshot("desktop-stopped",true);
+            w.Width=500;w.Height=440;Pump(w);
+            Go("NavHome");Snapshot("desktop-narrow-home");
+            Go("NavTheme");Snapshot("desktop-narrow-theme",true);
+            Go("NavTools");Snapshot("desktop-narrow-tools",true);
+            Go("NavHotkeys");Snapshot("desktop-narrow-bindings",true);
+            Check(Named<RadioButton>("NavHotkeys").IsVisible&&Btn("Остановить всё").IsVisible,"persistent stop and navigation at minimum size");
             w.Close();w=null;
             w=new MainWindow();w.Show();Pump(w);
             Check(((TextBlock)w.FindName("StatusText")).Text.Contains("Тёмная"),"theme persisted across actual window recreation");

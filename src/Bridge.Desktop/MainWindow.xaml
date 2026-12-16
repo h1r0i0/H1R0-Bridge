@@ -24,12 +24,45 @@
     </Style>
     <Style TargetType="TextBox"><Setter Property="Background" Value="{DynamicResource Bg}"/><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="CaretBrush" Value="{DynamicResource Fg}"/><Setter Property="BorderBrush" Value="{DynamicResource Outline}"/><Setter Property="Padding" Value="8,6"/><Setter Property="MinHeight" Value="34"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     
+    <Style x:Key="NavigationRadio" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Margin" Value="0,0,0,6"/><Setter Property="Padding" Value="12,10"/><Setter Property="MinHeight" Value="40"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="NavSurface" Background="{TemplateBinding Background}" CornerRadius="10" BorderBrush="Transparent" BorderThickness="1" SnapsToDevicePixels="True">
+          <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NavSurface" Property="Background" Value="{DynamicResource Bg}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="NavSurface" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentText}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="NavSurface" Property="BorderBrush" Value="{DynamicResource Fg}"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
   </Window.Resources>
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="28">
-      <DockPanel><Button DockPanel.Dock="Right" Content="Переключить тему" Click="ToggleTheme" AutomationProperties.Name="Переключить светлую и тёмную темы"/><TextBlock Text="H1R0 Bridge" FontSize="28" FontWeight="SemiBold"/></DockPanel>
+  <Grid x:Name="ShellRoot" Margin="12">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="146"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Border Grid.Column="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="16" Padding="10">
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Bottom">
+          <TextBlock Text="Локальный режим" FontSize="11" Foreground="{DynamicResource Muted}" Margin="4,0,0,8"/>
+          <Button Content="Остановить всё" Click="StopLocal" FontSize="11" Padding="5,8" Margin="0" AutomationProperties.Name="Аварийная остановка всех действий"/>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Text="H1R0" FontSize="22" FontWeight="SemiBold" Margin="4,3,0,0"/>
+          <TextBlock Text="BRIDGE" FontSize="11" Foreground="{DynamicResource Muted}" Margin="4,0,0,18"/>
+          <RadioButton x:Name="NavHome" Content="Обзор" Tag="home" GroupName="BridgePages" Style="{StaticResource NavigationRadio}" Click="NavigatePage"/>
+          <RadioButton x:Name="NavTools" Content="Инструменты" Tag="tools" GroupName="BridgePages" Style="{StaticResource NavigationRadio}" Click="NavigatePage"/>
+          <RadioButton x:Name="NavHotkeys" Content="Горячие клавиши" Tag="hotkeys" GroupName="BridgePages" Style="{StaticResource NavigationRadio}" Click="NavigatePage" FontSize="11"/>
+          <RadioButton x:Name="NavTheme" Content="Оформление" Tag="theme" GroupName="BridgePages" Style="{StaticResource NavigationRadio}" Click="NavigatePage"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <ScrollViewer x:Name="ContentScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="12,0,0,0">
+    <StackPanel Margin="12,8,12,16">
+      <WrapPanel><TextBlock Text="H1R0 Bridge" FontSize="25" FontWeight="SemiBold" Margin="0,0,14,8" VerticalAlignment="Center"/><Button Content="Переключить тему" Click="ToggleTheme" AutomationProperties.Name="Переключить светлую и тёмную темы"/></WrapPanel>
       <TextBlock Text="AURA NEXUS  /  DEVELOPMENT  •  локальный прототип" Foreground="{DynamicResource Muted}" Margin="0,4,0,20"/>
-      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="20" Padding="24">
+      <Border x:Name="HomePage" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="20" Padding="20">
         <StackPanel HorizontalAlignment="Stretch">
           <Grid Width="168" Height="168" HorizontalAlignment="Center">
             <Ellipse Stroke="{DynamicResource Outline}" StrokeThickness="1"/><Ellipse Margin="14" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.6"/>
@@ -38,22 +71,22 @@
           <TextBlock Text="Интеграция не подтверждена" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/><TextBlock Text="Управление компьютером не включено. Доступны только локальные проверки, запуск пользователем." Foreground="{DynamicResource Muted}" TextAlignment="Center"/>
         </StackPanel>
       </Border>
-      <Border Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,16,0,0">
+      <Border x:Name="ThemePage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
         <StackPanel><TextBlock Text="Оформление" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/><WrapPanel><Button Content="Тёмная" Tag="Dark" Click="SetMode"/><Button Content="Светлая" Tag="Light" Click="SetMode"/><Button Content="По времени" Tag="Schedule" Click="SetMode"/><Button Content="Системная" Tag="System" Click="SetMode"/></WrapPanel>
           <TextBlock x:Name="StatusText" Margin="0,4,0,12"/>
           <WrapPanel><TextBlock Text="Светлая с" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBox x:Name="StartText" Width="70" MaxLength="5" AutomationProperties.Name="Начало светлой темы"/><TextBlock Text="до" VerticalAlignment="Center" Margin="12,0,12,0"/><TextBox x:Name="EndText" Width="70" MaxLength="5" AutomationProperties.Name="Конец светлой темы"/><Button Content="Сохранить расписание" Click="SaveSchedule" Margin="12,0,0,0"/></WrapPanel>
           <TextBlock x:Name="MessageText" Foreground="{DynamicResource Muted}" Margin="0,12,0,0"/>
         </StackPanel>
       </Border>
-      <Border Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,16,0,0">
+      <Border x:Name="ToolsPage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
         <StackPanel><TextBlock Text="Локальные инструменты" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <CheckBox x:Name="GamingCheck" Content="Игровой режим — запрет захвата" Checked="GamingChanged" Unchecked="GamingChanged" Foreground="{DynamicResource Fg}" Margin="0,0,0,12"/>
           <WrapPanel Margin="0,0,0,8"><TextBlock Text="Область снимка:" VerticalAlignment="Center" Margin="0,0,8,0"/><ComboBox x:Name="CaptureScope" SelectedIndex="0" MinWidth="190" AutomationProperties.Name="Область снимка"><ComboBoxItem Content="Основной монитор"/><ComboBoxItem Content="Все мониторы"/></ComboBox></WrapPanel>
-          <WrapPanel><Button Content="Диагностика" Click="LocalDiagnostics"/><Button Content="Сохранить скриншот" Click="CaptureScreen"/><Button Content="Сведения о файле" Click="InspectFile"/><Button x:Name="AdbButton" Content="Устройства ADB" Click="ListAdb"/><Button Content="Остановить всё" Click="StopLocal"/></WrapPanel>
+          <WrapPanel><Button Content="Диагностика" Click="LocalDiagnostics"/><Button Content="Сохранить скриншот" Click="CaptureScreen"/><Button Content="Сведения о файле" Click="InspectFile"/><Button x:Name="AdbButton" Content="Устройства ADB" Click="ListAdb"/></WrapPanel>
           <TextBlock x:Name="ToolStatus" Text="Ожидание локального действия" Margin="0,8,0,0"/>
         </StackPanel>
       </Border>
-      <Border Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,16,0,0">
+      <Border x:Name="HotkeysPage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
         <StackPanel><TextBlock Text="Горячие клавиши — эксперимент" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <CheckBox x:Name="HotkeyCheck" Content="Разрешить наблюдение физических сочетаний" Foreground="{DynamicResource Fg}" Checked="HotkeysChanged" Unchecked="HotkeysChanged" Margin="0,0,0,8"/>
           <TextBlock Text="Без перехвата обычных кликов. Запись сочетания только в активном окне; в игровом режиме отключается. Пароли и текст не записываются." Foreground="{DynamicResource Muted}"/>
@@ -63,4 +96,5 @@
       </Border>
     </StackPanel>
   </ScrollViewer>
+  </Grid>
 </Window>

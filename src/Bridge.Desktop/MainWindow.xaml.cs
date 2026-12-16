@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     {
         taskQueue = new ReadOnlyTaskQueue(gate);
         InitializeComponent();
+        SelectPage("home");
         LoadBindings();
         Deactivated += (_,_)=>{if(recording!=null)CancelRecord();};
         Closed += async (_,_)=>{closing=true;operationGeneration++;adbCancellation?.Cancel();raw?.Dispose();raw=null;recordTimeout?.Stop();await taskQueue.DisposeAsync();};
@@ -54,6 +55,20 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { MessageText.Text = "Настройки не прочитаны; использованы стандартные значения."; }
         StartText.Text = Format(settings.Start); EndText.Text = Format(settings.End);
         Apply(); timer.Tick += (_, _) => Apply(); timer.Start(); Closed += (_, _) => timer.Stop();
+    }
+    private void NavigatePage(object sender,RoutedEventArgs e)
+    {
+        if(sender is RadioButton {Tag:string page})SelectPage(page);
+    }
+    private void SelectPage(string page)
+    {
+        HomePage.Visibility=page=="home"?Visibility.Visible:Visibility.Collapsed;
+        ThemePage.Visibility=page=="theme"?Visibility.Visible:Visibility.Collapsed;
+        ToolsPage.Visibility=page=="tools"?Visibility.Visible:Visibility.Collapsed;
+        HotkeysPage.Visibility=page=="hotkeys"?Visibility.Visible:Visibility.Collapsed;
+        NavHome.IsChecked=page=="home";NavTheme.IsChecked=page=="theme";
+        NavTools.IsChecked=page=="tools";NavHotkeys.IsChecked=page=="hotkeys";
+        ContentScroll.ScrollToHome();
     }
     private static string Format(int minute) => $"{minute / 60:00}:{minute % 60:00}";
     private static bool SystemDark() { try { return Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int v && v == 0; } catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; } }
@@ -89,6 +104,7 @@ public partial class MainWindow : Window
         if(HotkeyCheck.IsChecked==true) HotkeyCheck.IsChecked=false;
         else { raw?.Dispose(); raw=null; CancelRecord(); }
         ToolStatus.Text = "Локальная сессия остановлена; наблюдение отключено.";
+        SelectPage("tools");
     }
     private async void LocalDiagnostics(object sender, RoutedEventArgs e)
     {
