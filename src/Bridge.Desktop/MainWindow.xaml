@@ -1,0 +1,45 @@
+<Window x:Class="Bridge.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="H1R0 Bridge — Aura Nexus" Width="860" Height="640" MinWidth="500" MinHeight="440" Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Bg" Color="#10111C"/><SolidColorBrush x:Key="Surface" Color="#212230"/><SolidColorBrush x:Key="Fg" Color="#F6F4FC"/><SolidColorBrush x:Key="Muted" Color="#BDB9CE"/><SolidColorBrush x:Key="Accent" Color="#C5ADFF"/><SolidColorBrush x:Key="AccentText" Color="#20143A"/><SolidColorBrush x:Key="Outline" Color="#655C7D"/>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style TargetType="Button"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="0,0,8,8"/><Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentText}"/></Style>
+  </Window.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="28">
+      <DockPanel><Button DockPanel.Dock="Right" Content="Переключить тему" Click="ToggleTheme" AutomationProperties.Name="Переключить светлую и тёмную темы"/><TextBlock Text="H1R0 Bridge" FontSize="28" FontWeight="SemiBold"/></DockPanel>
+      <TextBlock Text="AURA NEXUS  /  0.0.5  •  прототип интерфейса" Foreground="{DynamicResource Muted}" Margin="0,4,0,20"/>
+      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="20" Padding="24">
+        <StackPanel HorizontalAlignment="Stretch">
+          <Grid Width="168" Height="168" HorizontalAlignment="Center">
+            <Ellipse Stroke="{DynamicResource Outline}" StrokeThickness="1"/><Ellipse Margin="14" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.6"/>
+            <Ellipse Margin="29" Stroke="White" StrokeThickness="1.5"><Ellipse.Fill><RadialGradientBrush GradientOrigin="0.34,0.28"><GradientStop Color="White" Offset="0"/><GradientStop Color="#C8B2FF" Offset="0.36"/><GradientStop Color="#7655B8" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
+          </Grid>
+          <TextBlock Text="Интеграция не подтверждена" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/><TextBlock Text="Управление компьютером не включено. Доступны только локальные проверки, запуск пользователем." Foreground="{DynamicResource Muted}" TextAlignment="Center"/>
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,16,0,0">
+        <StackPanel><TextBlock Text="Оформление" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/><WrapPanel><Button Content="Тёмная" Tag="Dark" Click="SetMode"/><Button Content="Светлая" Tag="Light" Click="SetMode"/><Button Content="По времени" Tag="Schedule" Click="SetMode"/><Button Content="Системная" Tag="System" Click="SetMode"/></WrapPanel>
+          <TextBlock x:Name="StatusText" Margin="0,4,0,12"/>
+          <WrapPanel><TextBlock Text="Светлая с" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBox x:Name="StartText" Width="70" MaxLength="5" AutomationProperties.Name="Начало светлой темы"/><TextBlock Text="до" VerticalAlignment="Center" Margin="12,0,12,0"/><TextBox x:Name="EndText" Width="70" MaxLength="5" AutomationProperties.Name="Конец светлой темы"/><Button Content="Сохранить расписание" Click="SaveSchedule" Margin="12,0,0,0"/></WrapPanel>
+          <TextBlock x:Name="MessageText" Foreground="{DynamicResource Muted}" Margin="0,12,0,0"/>
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,16,0,0">
+        <StackPanel><TextBlock Text="Локальные инструменты" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
+          <CheckBox x:Name="GamingCheck" Content="Игровой режим — запрет захвата" Checked="GamingChanged" Unchecked="GamingChanged" Foreground="{DynamicResource Fg}" Margin="0,0,0,12"/>
+          <WrapPanel Margin="0,0,0,8"><TextBlock Text="Область снимка:" VerticalAlignment="Center" Margin="0,0,8,0"/><ComboBox x:Name="CaptureScope" SelectedIndex="0" MinWidth="190" AutomationProperties.Name="Область снимка"><ComboBoxItem Content="Основной монитор"/><ComboBoxItem Content="Все мониторы"/></ComboBox></WrapPanel>
+          <WrapPanel><Button Content="Диагностика" Click="LocalDiagnostics"/><Button Content="Сохранить скриншот" Click="CaptureScreen"/><Button Content="Сведения о файле" Click="InspectFile"/><Button x:Name="AdbButton" Content="Устройства ADB" Click="ListAdb"/><Button Content="Остановить всё" Click="StopLocal"/></WrapPanel>
+          <TextBlock x:Name="ToolStatus" Text="Ожидание локального действия" Margin="0,8,0,0"/>
+        </StackPanel>
+      </Border>
+      <Border Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,16,0,0">
+        <StackPanel><TextBlock Text="Горячие клавиши — эксперимент" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
+          <CheckBox x:Name="HotkeyCheck" Content="Разрешить наблюдение физических сочетаний" Foreground="{DynamicResource Fg}" Checked="HotkeysChanged" Unchecked="HotkeysChanged" Margin="0,0,0,8"/>
+          <TextBlock Text="Без перехвата обычных кликов. Запись сочетания только в активном окне; в игровом режиме отключается. Пароли и текст не записываются." Foreground="{DynamicResource Muted}"/>
+          <WrapPanel Margin="0,12,0,0"><Button Content="Вызов окна" Tag="show" Click="RecordBinding"/><Button Content="Диагностика" Tag="diagnostics" Click="RecordBinding"/><Button Content="Остановка" Tag="stop" Click="RecordBinding"/><Button Content="Отмена записи" Click="CancelBinding"/><Button Content="Сбросить бинды" Click="ResetBindings"/></WrapPanel>
+          <TextBlock x:Name="HotkeyStatus" Text="Наблюдение выключено." Margin="0,8,0,0"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "h1r0-bridge-probe",
+  "version": "0.0.1",
+  "description": "Read-only local connection proof of concept for H1R0 Bridge. No OpenAI API key."
+}

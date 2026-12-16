@@ -1,0 +1,202 @@
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Bridge.Core;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
+
+namespace Bridge.Desktop;
+public enum BridgeThemeMode { Dark, Light, Schedule, System }
+public sealed record ThemeSettings(BridgeThemeMode Mode = BridgeThemeMode.Schedule, int Start = 480, int End = 1200)
+{
+    public bool Valid => Enum.IsDefined(Mode) && Start is >= 0 and < 1440 && End is >= 0 and < 1440 && Start != End;
+    public bool IsDark(int minute, bool systemDark) => Mode switch {
+        BridgeThemeMode.Dark => true, BridgeThemeMode.Light => false, BridgeThemeMode.System => systemDark,
+        _ => !(Start < End ? minute >= Start && minute < End : minute >= Start || minute < End)
+    };
+}
+public partial class MainWindow : Window
+{
+    private readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "H1R0", "Bridge", "theme.json");
+    private readonly string bindingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "H1R0", "Bridge", "bindings.json");
+    private DispatcherTimer? recordTimeout;
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(15) };
+    private ThemeSettings settings = new();
+    private bool? appliedDark;
+    private readonly SessionGate gate = new();
+    private readonly ChordEngine chords = new();
+    private RawChordInput? raw;
+    private long inputGeneration;
+    private CancellationTokenSource? adbCancellation;
+    private string? recording;
+    private readonly HashSet<string> recordDown = new(StringComparer.Ordinal);
+    private readonly HashSet<string> recordAll = new(StringComparer.Ordinal);
+    private readonly Dictionary<string,string[]> defaults = new() {
+        ["show"]=["K1D:0","K38:0","K23:0"], ["diagnostics"]=["K1D:0","K38:0","K20:0"], ["stop"]=["K1D:0","K38:0","K01:0"] };
+    private readonly Dictionary<string,string[]> current = new();
+    public MainWindow()
+    {
+        InitializeComponent();
+        LoadBindings();
+        Deactivated += (_,_)=>{if(recording!=null)CancelRecord();};
+        Closed += (_,_)=>{adbCancellation?.Cancel();raw?.Dispose();raw=null;};
+        try { if (File.Exists(path)) { var loaded = JsonSerializer.Deserialize<ThemeSettings>(File.ReadAllText(path)); if (loaded is null || !loaded.Valid) throw new InvalidDataException(); settings = loaded; } }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { MessageText.Text = "Настройки не прочитаны; использованы стандартные значения."; }
+        StartText.Text = Format(settings.Start); EndText.Text = Format(settings.End);
+        Apply(); timer.Tick += (_, _) => Apply(); timer.Start(); Closed += (_, _) => timer.Stop();
+    }
+    private static string Format(int minute) => $"{minute / 60:00}:{minute % 60:00}";
+    private static bool SystemDark() { try { return Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int v && v == 0; } catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; } }
+    private void Apply()
+    {
+        var now = DateTime.Now; bool dark = settings.IsDark(now.Hour * 60 + now.Minute, SystemDark());
+        if (appliedDark != dark) {
+            string[] keys = ["Bg", "Surface", "Fg", "Muted", "Accent", "AccentText", "Outline"];
+            string[] values = dark ? ["#10111C", "#212230", "#F6F4FC", "#BDB9CE", "#C5ADFF", "#20143A", "#655C7D"] : ["#EEF0F7", "#FFFFFF", "#232136", "#55536B", "#6546AA", "#FFFFFF", "#A49DB5"];
+            for (int i = 0; i < keys.Length; i++) Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(values[i]));
+            appliedDark = dark;
+        }
+        StatusText.Text = $"Режим: {settings.Mode switch { BridgeThemeMode.Dark => "Тёмная", BridgeThemeMode.Light => "Светлая", BridgeThemeMode.Schedule => "По времени", _ => "Системная" }}  •  {(dark ? "тёмная" : "светлая")} тема";
+    }
+    private void Persist(ThemeSettings next)
+    {
+        try { Directory.CreateDirectory(Path.GetDirectoryName(path)!); string tmp = path + ".tmp"; File.WriteAllText(tmp, JsonSerializer.Serialize(next)); File.Move(tmp, path, true); MessageText.Text = "Настройки сохранены."; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageText.Text = "Изменения применены только до закрытия: не удалось сохранить файл."; }
+        settings = next; Apply();
+    }
+    private void ToggleTheme(object sender, RoutedEventArgs e) => Persist(settings with { Mode = appliedDark == true ? BridgeThemeMode.Light : BridgeThemeMode.Dark });
+    private void SetMode(object sender, RoutedEventArgs e) { if (sender is Button { Tag: string value } && Enum.TryParse<BridgeThemeMode>(value, out var mode)) Persist(settings with { Mode = mode }); }
+    private void SaveSchedule(object sender, RoutedEventArgs e)
+    {
+        if (!TimeOnly.TryParseExact(StartText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) || !TimeOnly.TryParseExact(EndText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || start == end) { MessageText.Text = "Введите разные значения времени в формате ЧЧ:ММ."; return; }
+        Persist(new(BridgeThemeMode.Schedule, start.Hour * 60 + start.Minute, end.Hour * 60 + end.Minute));
+    }
+    private void GamingChanged(object sender, RoutedEventArgs e) { gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true)adbCancellation?.Cancel(); if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(ToolStatus != null) ToolStatus.Text = "Разрешения отозваны при смене игрового режима."; }
+    private void StopLocal(object sender, RoutedEventArgs e)
+    {
+        gate.Stop(); adbCancellation?.Cancel();
+        inputGeneration++;
+        if(HotkeyCheck.IsChecked==true) HotkeyCheck.IsChecked=false;
+        else { raw?.Dispose(); raw=null; CancelRecord(); }
+        ToolStatus.Text = "Локальная сессия остановлена; наблюдение отключено.";
+    }
+    private void LocalDiagnostics(object sender, RoutedEventArgs e)
+    {
+        if(adbCancellation!=null)return;
+        gate.GrantLocal(Permission.Diagnostics, TimeSpan.FromSeconds(15));
+        try { if(gate.Allows(Permission.Diagnostics)) ToolStatus.Text = $"ОС: {RuntimeInformation.OSDescription}\nАрхитектура: {RuntimeInformation.OSArchitecture}\nЛогических процессоров: {Environment.ProcessorCount}"; }
+        finally { gate.Stop(); }
+    }
+    private void InspectFile(object sender, RoutedEventArgs e)
+    {
+        if(adbCancellation!=null)return;
+        if(GamingCheck.IsChecked==true) return;
+        var picker=new OpenFileDialog { CheckFileExists=true, Multiselect=false, Title="Выберите файл для просмотра свойств" };
+        if(picker.ShowDialog(this)!=true) return;
+        gate.GrantLocal(Permission.Files,TimeSpan.FromSeconds(15));
+        try { if(gate.Allows(Permission.Files)) { var info=new FileInfo(picker.FileName); ToolStatus.Text=$"{info.Name}\nРазмер: {info.Length:N0} байт\nИзменён: {info.LastWriteTime:g}"; } }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { ToolStatus.Text="Не удалось прочитать свойства файла."; }
+        finally { gate.Stop(); }
+    }
+    private void CaptureScreen(object sender, RoutedEventArgs e)
+    {
+        if(adbCancellation!=null)return;
+        if(GamingCheck.IsChecked==true) { ToolStatus.Text="Захват заблокирован в игровом режиме."; return; }
+        bool all = CaptureScope.SelectedIndex==1;
+        string scope=all?"всех мониторов":"основного монитора";
+        if(MessageBox.Show(this,$"Сделать локальный снимок {scope}? Снимок может содержать личные данные.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
+        if(GamingCheck.IsChecked==true||adbCancellation!=null)return;
+        gate.GrantLocal(Permission.Screen,TimeSpan.FromSeconds(15));
+        try {
+            if(!gate.Allows(Permission.Screen)) return;
+            var image=LocalCapture.Capture(all);
+            var picker=new SaveFileDialog { Filter="PNG|*.png",DefaultExt=".png",AddExtension=true,FileName=$"bridge-{DateTime.Now:yyyyMMdd-HHmmss}.png",OverwritePrompt=false };
+            if(picker.ShowDialog(this)==true && gate.Allows(Permission.Screen)) { LocalCapture.SavePng(image,picker.FileName); ToolStatus.Text=$"Снимок {scope} сохранён локально."; }
+            else ToolStatus.Text="Сохранение отменено или истекло разрешение.";
+        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { ToolStatus.Text="Не удалось сохранить снимок. Проверьте разрешение и выберите новый файл."; }
+        finally { gate.Stop(); }
+    }
+    private async void ListAdb(object sender,RoutedEventArgs e)
+    {
+        if(GamingCheck.IsChecked==true||adbCancellation!=null)return;
+        var picker=new OpenFileDialog{Filter="Android Debug Bridge (adb.exe)|adb.exe",CheckFileExists=true,Multiselect=false,Title="Выберите проверенный adb.exe из Android Platform Tools"};
+        if(picker.ShowDialog(this)!=true)return;
+        if(MessageBox.Show(this,"Запустить выбранный adb.exe с командой devices -l? Может запуститься локальный ADB-сервер. Используйте только доверенный файл из Platform Tools.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if(GamingCheck.IsChecked==true)return;
+        using var cancel=new CancellationTokenSource();adbCancellation=cancel;AdbButton.IsEnabled=false;
+        gate.GrantLocal(Permission.Adb,TimeSpan.FromSeconds(15));
+        try{ToolStatus.Text="Чтение списка ADB...";var result=await AdbDiagnostics.ListDevices(picker.FileName,cancel.Token);if(gate.Allows(Permission.Adb)&&!cancel.IsCancellationRequested)ToolStatus.Text=result;else ToolStatus.Text="Сессия остановлена; результат отброшен.";}
+        catch(OperationCanceledException){ToolStatus.Text="ADB: отменено или истёк таймаут.";}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){ToolStatus.Text="Не удалось получить список ADB. Проверьте Platform Tools.";}
+        finally{gate.Stop();adbCancellation=null;AdbButton.IsEnabled=true;}
+    }
+    private void HotkeysChanged(object sender,RoutedEventArgs e)
+    {
+        if(HotkeyStatus==null)return;
+        if(HotkeyCheck.IsChecked!=true){inputGeneration++;raw?.Dispose();raw=null;CancelRecord();HotkeyStatus.Text="Наблюдение выключено.";return;}
+        if(GamingCheck.IsChecked==true){HotkeyCheck.IsChecked=false;return;}
+        try {raw ??= new RawChordInput((HwndSource)PresentationSource.FromVisual(this)!,OnRaw,ResetRaw,ObserveKey);ShowBindings();}
+        catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or ArgumentNullException){HotkeyCheck.IsChecked=false;HotkeyStatus.Text="Не удалось включить наблюдение.";}
+    }
+    private bool ObserveKey(string key)=>recording!=null?IsActive:current.Values.Any(keys=>keys.Contains(key,StringComparer.Ordinal));
+    private void LoadBindings()
+    {
+        var selected=defaults;
+        try{
+            if(File.Exists(bindingsPath)){
+                var loaded=JsonSerializer.Deserialize<Dictionary<string,string[]>>(File.ReadAllText(bindingsPath));
+                if(loaded==null||!defaults.Keys.ToHashSet().SetEquals(loaded.Keys))throw new InvalidDataException();
+                var candidate=new ChordEngine();
+                foreach(var entry in loaded){if(entry.Value==null||entry.Value.Any(k=>k==null||!System.Text.RegularExpressions.Regex.IsMatch(k,@"^(K[0-9A-F]{2}:[0246]|Mouse [1-5]|Wheel (Up|Down|Left|Right))$")))throw new InvalidDataException();candidate.Set(entry.Key,entry.Value);}
+                selected=loaded;
+            }
+        }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException or InvalidDataException){HotkeyStatus.Text="Некорректный файл сочетаний; применены стандартные.";}
+        foreach(var entry in selected){chords.Set(entry.Key,entry.Value);current[entry.Key]=entry.Value;}
+    }
+    private bool SaveBindings()
+    {
+        try{Directory.CreateDirectory(Path.GetDirectoryName(bindingsPath)!);var temp=bindingsPath+"."+Guid.NewGuid().ToString("N")+".tmp";try{File.WriteAllText(temp,JsonSerializer.Serialize(current));File.Move(temp,bindingsPath,true);}finally{if(File.Exists(temp))File.Delete(temp);}return true;}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){return false;}
+    }
+    private void ResetBindings(object sender,RoutedEventArgs e)
+    {
+        raw?.Clear();CancelRecord();foreach(var action in current.Keys.ToArray())chords.Remove(action);current.Clear();foreach(var entry in defaults){chords.Set(entry.Key,entry.Value);current[entry.Key]=entry.Value;}ShowBindings();if(!SaveBindings())HotkeyStatus.Text+="\nНе удалось сохранить; действует до закрытия.";
+    }
+    private static string KeyLabel(string key)=>key switch {"K1D:0"=>"Left Ctrl","K38:0"=>"Left Alt","K23:0"=>"H","K20:0"=>"D","K01:0"=>"Esc",_=>key};
+    private void ShowBindings()=>HotkeyStatus.Text=string.Join("\n",current.Select(p=>$"{p.Key}: {string.Join(" + ",p.Value.Select(KeyLabel))}"));
+    private void ResetRaw(){recordTimeout?.Stop();chords.Reset();recording=null;recordDown.Clear();recordAll.Clear();}
+    private void CancelRecord(){ResetRaw();if(raw!=null)ShowBindings();}
+    private void CancelBinding(object sender,RoutedEventArgs e)=>CancelRecord();
+    private void RecordBinding(object sender,RoutedEventArgs e)
+    {
+        if(raw==null||GamingCheck.IsChecked==true){HotkeyStatus.Text="Сначала включите наблюдение.";return;}
+        if(sender is not Button {Tag:string action})return;
+        raw.Clear();recording=action;recordTimeout ??= new DispatcherTimer{Interval=TimeSpan.FromSeconds(15)};
+        recordTimeout.Stop();recordTimeout.Tick-=RecordExpired;recordTimeout.Tick+=RecordExpired;recordTimeout.Start();HotkeyStatus.Text="Нажмите сочетание клавиш или кнопок мыши, затем отпустите все. Не переключайте окно.";
+    }
+    private void RecordExpired(object? sender,EventArgs e){CancelRecord();HotkeyStatus.Text="Запись отменена по таймауту.";}
+    private void OnRaw(string key,bool pressed)
+    {
+        if(GamingCheck.IsChecked==true)return;
+        if(recording!=null){
+            if(!IsActive){CancelRecord();return;}
+            if(pressed){recordDown.Add(key);recordAll.Add(key);if(recordAll.Count>12){CancelRecord();HotkeyStatus.Text="Не более 12 кнопок.";}return;}
+            recordDown.Remove(key);if(recordDown.Count!=0||recordAll.Count==0)return;
+            var action=recording;var keys=recordAll.Order().ToArray();ResetRaw();
+            try{chords.Set(action,keys);current[action]=keys;ShowBindings();if(!SaveBindings())HotkeyStatus.Text+="\nНе удалось сохранить; действует до закрытия.";}catch(Exception ex) when(ex is ArgumentException or InvalidOperationException){HotkeyStatus.Text="Сочетание конфликтует или слишком длинное. Старое сохранено.";}return;
+        }
+        long generation=inputGeneration;
+        foreach(var action in chords.Change(key,pressed)) Dispatcher.BeginInvoke(new Action(()=>{
+            if(generation!=inputGeneration||raw==null||GamingCheck.IsChecked==true||recording!=null)return;
+            if(action=="stop")StopLocal(this,new RoutedEventArgs());
+            else if(action=="diagnostics")LocalDiagnostics(this,new RoutedEventArgs());
+            else if(action=="show"){if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Activate();}
+        }));
+    }
+
+}
