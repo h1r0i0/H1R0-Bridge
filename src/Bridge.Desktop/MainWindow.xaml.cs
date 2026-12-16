@@ -83,6 +83,10 @@ public partial class MainWindow : Window
             for (int i = 0; i < keys.Length; i++) Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(values[i]));
             appliedDark = dark;
         }
+        ModeDark.IsChecked=settings.Mode==BridgeThemeMode.Dark;
+        ModeLight.IsChecked=settings.Mode==BridgeThemeMode.Light;
+        ModeSchedule.IsChecked=settings.Mode==BridgeThemeMode.Schedule;
+        ModeSystem.IsChecked=settings.Mode==BridgeThemeMode.System;
         StatusText.Text = $"Режим: {settings.Mode switch { BridgeThemeMode.Dark => "Тёмная", BridgeThemeMode.Light => "Светлая", BridgeThemeMode.Schedule => "По времени", _ => "Системная" }}  •  {(dark ? "тёмная" : "светлая")} тема";
     }
     private void Persist(ThemeSettings next)
@@ -92,13 +96,23 @@ public partial class MainWindow : Window
         settings = next; Apply();
     }
     private void ToggleTheme(object sender, RoutedEventArgs e) => Persist(settings with { Mode = appliedDark == true ? BridgeThemeMode.Light : BridgeThemeMode.Dark });
-    private void SetMode(object sender, RoutedEventArgs e) { if (sender is Button { Tag: string value } && Enum.TryParse<BridgeThemeMode>(value, out var mode)) Persist(settings with { Mode = mode }); }
+    private void SetMode(object sender, RoutedEventArgs e) { if (sender is RadioButton { Tag: string value } && Enum.TryParse<BridgeThemeMode>(value, out var mode)) Persist(settings with { Mode = mode }); }
+    private void ScheduleChanged(object sender, TextChangedEventArgs e)
+    {
+        if(StartText==null || EndText==null || SaveScheduleButton==null || MessageText==null)return;
+        bool valid=TimeOnly.TryParseExact(StartText.Text,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out var a)
+            && TimeOnly.TryParseExact(EndText.Text,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out var b) && a!=b;
+        SaveScheduleButton.IsEnabled=valid;
+        foreach(var field in new[]{StartText,EndText})field.SetResourceReference(Control.BorderBrushProperty,valid?"Outline":"Danger");
+        MessageText.SetResourceReference(TextBlock.ForegroundProperty,valid?"Muted":"Danger");
+        MessageText.Text=valid?"":"Введите разные значения времени в формате ЧЧ:ММ.";
+    }
     private void SaveSchedule(object sender, RoutedEventArgs e)
     {
         if (!TimeOnly.TryParseExact(StartText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) || !TimeOnly.TryParseExact(EndText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || start == end) { MessageText.Text = "Введите разные значения времени в формате ЧЧ:ММ."; return; }
         Persist(new(BridgeThemeMode.Schedule, start.Hour * 60 + start.Minute, end.Hour * 60 + end.Minute));
     }
-    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true){StopHealthHost("Канал остановлен в игровом режиме");adbCancellation?.Cancel();} if(StartHealthButton!=null)StartHealthButton.IsEnabled=GamingCheck.IsChecked!=true&&healthHost==null; if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(ToolStatus != null) ToolStatus.Text = "Разрешения отозваны при смене игрового режима."; }
+    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true){StopHealthHost("Канал остановлен в игровом режиме");adbCancellation?.Cancel();} if(StartHealthButton!=null)StartHealthButton.IsEnabled=GamingCheck.IsChecked!=true&&healthHost==null; if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(CaptureButton!=null){CaptureButton.IsEnabled=GamingCheck.IsChecked!=true;CaptureButton.ToolTip=GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме.":"Локальный снимок с вашим подтверждением";} if(CaptureScope!=null)CaptureScope.IsEnabled=GamingCheck.IsChecked!=true; if(ToolStatus != null) ToolStatus.Text = GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме. Разрешения отозваны.":"Разрешения отозваны при смене игрового режима."; }
     private void StopLocal(object sender, RoutedEventArgs e)
     {
         operationGeneration++; taskQueue.CancelAll(); StopHealthHost("Канал остановлен"); adbCancellation?.Cancel();
@@ -231,7 +245,7 @@ public partial class MainWindow : Window
                 selected=loaded;
             }
         }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException or InvalidDataException){HotkeyStatus.Text="Некорректный файл сочетаний; применены стандартные.";}
-        foreach(var entry in selected){chords.Set(entry.Key,entry.Value);current[entry.Key]=entry.Value;}
+        foreach(var entry in selected){chords.Set(entry.Key,entry.Value);current[entry.Key]=entry.Value;} RenderBindingRows();
     }
     private bool SaveBindings()
     {
@@ -242,8 +256,48 @@ public partial class MainWindow : Window
     {
         raw?.Clear();CancelRecord();foreach(var action in current.Keys.ToArray())chords.Remove(action);current.Clear();foreach(var entry in defaults){chords.Set(entry.Key,entry.Value);current[entry.Key]=entry.Value;}ShowBindings();if(!SaveBindings())HotkeyStatus.Text+="\nНе удалось сохранить; действует до закрытия.";
     }
-    private static string KeyLabel(string key)=>key switch {"K1D:0"=>"Left Ctrl","K38:0"=>"Left Alt","K23:0"=>"H","K20:0"=>"D","K01:0"=>"Esc",_=>key};
-    private void ShowBindings()=>HotkeyStatus.Text=string.Join("\n",current.Select(p=>$"{p.Key}: {string.Join(" + ",p.Value.Select(KeyLabel))}"));
+    private static string KeyLabel(string key)
+    {
+        string? known=key switch {
+            "K1D:0"=>"Лев. Ctrl","K1D:2"=>"Прав. Ctrl","K38:0"=>"Лев. Alt","K38:2"=>"Прав. Alt",
+            "K2A:0"=>"Лев. Shift","K36:0"=>"Прав. Shift","K5B:2"=>"Лев. Win","K5C:2"=>"Прав. Win",
+            "K01:0"=>"Esc","K1C:0"=>"Enter","K1C:2"=>"Num Enter","K39:0"=>"Пробел","K0F:0"=>"Tab",
+            "K0E:0"=>"Backspace","K53:2"=>"Delete","K52:2"=>"Insert","K47:2"=>"Home","K4F:2"=>"End",
+            "K48:2"=>"↑","K50:2"=>"↓","K4B:2"=>"←","K4D:2"=>"→","K49:2"=>"PgUp","K51:2"=>"PgDn",
+            "Mouse 1"=>"ЛКМ","Mouse 2"=>"ПКМ","Mouse 3"=>"СКМ","Mouse 4"=>"Мышь 4","Mouse 5"=>"Мышь 5",
+            "Wheel Up"=>"Колесо ↑","Wheel Down"=>"Колесо ↓","Wheel Left"=>"Колесо ←","Wheel Right"=>"Колесо →",_=>null};
+        if(known!=null)return known;
+        if(key.Length==5&&key[0]=='K'&&key[3]==':'&&key[4]=='0'&&int.TryParse(key.AsSpan(1,2),NumberStyles.HexNumber,CultureInfo.InvariantCulture,out int scan)){
+            if(scan is >=0x02 and <=0x0B)return "1234567890"[scan-0x02].ToString();
+            if(scan is >=0x10 and <=0x19)return "QWERTYUIOP"[scan-0x10].ToString();
+            if(scan is >=0x1E and <=0x26)return "ASDFGHJKL"[scan-0x1E].ToString();
+            if(scan is >=0x2C and <=0x32)return "ZXCVBNM"[scan-0x2C].ToString();
+            if(scan is >=0x3B and <=0x44)return $"F{scan-0x3A}";
+            if(scan==0x57)return "F11";if(scan==0x58)return "F12";
+        }
+        return key.Length==5&&key[0]=='K'?$"Клавиша {key.Substring(1,2)} ({key[4]})":"Неизвестная клавиша";
+    }
+    private void RenderBindingRows()
+    {
+        BindingRows.Children.Clear();
+        foreach(var action in new[]{"show","diagnostics","stop"}){
+            if(!current.TryGetValue(action,out var keys))continue;
+            var row=new StackPanel{Margin=new Thickness(0,6,0,4)};
+            var label=new TextBlock{Text=action switch {"show"=>"Вызов окна","diagnostics"=>"Диагностика",_=>"Аварийная остановка"},FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,5)};
+            row.Children.Add(label);
+            var caps=new WrapPanel();
+            foreach(var key in keys){
+                var cap=new Border{CornerRadius=new CornerRadius(6),BorderThickness=new Thickness(1),Padding=new Thickness(7,4,7,4),Margin=new Thickness(0,0,5,5)};
+                cap.SetResourceReference(Border.BackgroundProperty,"Bg");cap.SetResourceReference(Border.BorderBrushProperty,"Outline");
+                var value=new TextBlock{Text=KeyLabel(key),FontSize=12,FontWeight=FontWeights.Medium,TextWrapping=TextWrapping.NoWrap};
+                value.SetResourceReference(TextBlock.ForegroundProperty,"Fg");
+                cap.Child=value;caps.Children.Add(cap);
+            }
+            row.Children.Add(caps);BindingRows.Children.Add(row);
+        }
+    }
+    private void ShowBindings(){RenderBindingRows();HotkeyStatus.Text=raw!=null?"Наблюдение включено.":"Наблюдение выключено.";}
+
     private void ResetRaw(){recordTimeout?.Stop();chords.Reset();recording=null;recordDown.Clear();recordAll.Clear();}
     private void CancelRecord(){ResetRaw();if(raw!=null)ShowBindings();}
     private void CancelBinding(object sender,RoutedEventArgs e)=>CancelRecord();
