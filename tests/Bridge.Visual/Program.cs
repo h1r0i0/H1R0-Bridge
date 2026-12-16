@@ -43,6 +43,8 @@ internal static class Program
                 var nav=Named<RadioButton>(page);
                 nav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,nav));Pump(w);
                 Check(nav.IsChecked==true,"navigation selected "+page);
+                nav.ApplyTemplate();Pump(w);
+                Check(nav.Template.FindName("NavIcon",nav) is System.Windows.Shapes.Path {Data:not null},"navigation vector icon "+page);
             }
             void Snapshot(string name,bool bottom=false){
                 if(bottom)scroll.ScrollToEnd();else scroll.ScrollToHome();
@@ -68,6 +70,14 @@ internal static class Program
             Snapshot("desktop-dark-theme");
             Go("NavHome");Check(Status("HomeHealthStatus")=="Канал выключен","overview reflects actual disabled channel");Snapshot("desktop-dark-top");
             Go("NavTools");Snapshot("desktop-dark-tools",true);
+            var scope=Named<ComboBox>("CaptureScope");scope.ApplyTemplate();Pump(w);
+            Check(scope.Background is SolidColorBrush scopeBg&&scopeBg.Color==Color.FromRgb(16,17,28),"capture selector dark resource");
+            Check(scope.Template.FindName("PART_Popup",scope) is System.Windows.Controls.Primitives.Popup,"capture selector native popup retained");
+            scope.IsDropDownOpen=true;Pump(w);
+            Check(scope.IsDropDownOpen&&scope.Template.FindName("PART_Popup",scope) is System.Windows.Controls.Primitives.Popup {IsOpen:true},"actual capture selector popup opens");
+            scope.SelectedIndex=1;scope.IsDropDownOpen=false;Pump(w);
+            Check(scope.SelectedIndex==1&&!scope.IsDropDownOpen,"capture selection preserved after closing popup");
+            scope.SelectedIndex=0;
             Go("NavHotkeys");Snapshot("desktop-dark-bindings",true);
             Go("NavTheme");
             Mode("ModeLight");
@@ -75,7 +85,7 @@ internal static class Program
             Check(Named<TextBox>("StartText").Background is SolidColorBrush fieldLight && fieldLight.Color==Color.FromRgb(238,240,247),"light field background resource");
             Snapshot("desktop-light-theme");
             Go("NavHome");Snapshot("desktop-light-top");
-            Go("NavTools");Snapshot("desktop-light-tools",true);
+            Go("NavTools");Check(scope.Background is SolidColorBrush scopeLight&&scopeLight.Color==Color.FromRgb(238,240,247),"capture selector light resource");Snapshot("desktop-light-tools",true);
             Go("NavHotkeys");Snapshot("desktop-light-bindings",true);
             Go("NavTheme");
             Click(Btn("Переключить тему"));Check(Status("StatusText").Contains("Тёмная"),"theme toggle");
