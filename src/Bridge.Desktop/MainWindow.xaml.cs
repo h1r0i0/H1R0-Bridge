@@ -111,15 +111,15 @@ public partial class MainWindow : Window
         string scope=all?"всех мониторов":"основного монитора";
         if(MessageBox.Show(this,$"Сделать локальный снимок {scope}? Снимок может содержать личные данные.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
         if(GamingCheck.IsChecked==true||adbCancellation!=null)return;
-        gate.GrantLocal(Permission.Screen,TimeSpan.FromSeconds(15));
+        long lease=gate.GrantLocalLease(Permission.Screen,TimeSpan.FromSeconds(15));
         try {
-            if(!gate.Allows(Permission.Screen)) return;
+            if(!gate.AllowsLease(Permission.Screen,lease)) return;
             var image=LocalCapture.Capture(all);
             var picker=new SaveFileDialog { Filter="PNG|*.png",DefaultExt=".png",AddExtension=true,FileName=$"bridge-{DateTime.Now:yyyyMMdd-HHmmss}.png",OverwritePrompt=false };
-            if(picker.ShowDialog(this)==true && gate.Allows(Permission.Screen)) { LocalCapture.SavePng(image,picker.FileName); ToolStatus.Text=$"Снимок {scope} сохранён локально."; }
+            if(picker.ShowDialog(this)==true && gate.AllowsLease(Permission.Screen,lease)) { LocalCapture.SavePng(image,picker.FileName); ToolStatus.Text=$"Снимок {scope} сохранён локально."; }
             else ToolStatus.Text="Сохранение отменено или истекло разрешение.";
         } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { ToolStatus.Text="Не удалось сохранить снимок. Проверьте разрешение и выберите новый файл."; }
-        finally { gate.Stop(); }
+        finally { gate.StopLease(lease); }
     }
     private async void ListAdb(object sender,RoutedEventArgs e)
     {
@@ -129,11 +129,11 @@ public partial class MainWindow : Window
         if(MessageBox.Show(this,"Запустить выбранный adb.exe с командой devices -l? Может запуститься локальный ADB-сервер. Используйте только доверенный файл из Platform Tools.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         if(GamingCheck.IsChecked==true)return;
         using var cancel=new CancellationTokenSource();adbCancellation=cancel;AdbButton.IsEnabled=false;
-        gate.GrantLocal(Permission.Adb,TimeSpan.FromSeconds(15));
-        try{ToolStatus.Text="Чтение списка ADB...";var result=await AdbDiagnostics.ListDevices(picker.FileName,cancel.Token);if(gate.Allows(Permission.Adb)&&!cancel.IsCancellationRequested)ToolStatus.Text=result;else ToolStatus.Text="Сессия остановлена; результат отброшен.";}
+        long lease=gate.GrantLocalLease(Permission.Adb,TimeSpan.FromSeconds(15));
+        try{ToolStatus.Text="Чтение списка ADB...";var result=await AdbDiagnostics.ListDevices(picker.FileName,cancel.Token);if(gate.AllowsLease(Permission.Adb,lease)&&!cancel.IsCancellationRequested)ToolStatus.Text=result;else ToolStatus.Text="Сессия остановлена; результат отброшен.";}
         catch(OperationCanceledException){ToolStatus.Text="ADB: отменено или истёк таймаут.";}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){ToolStatus.Text="Не удалось получить список ADB. Проверьте Platform Tools.";}
-        finally{gate.Stop();adbCancellation=null;AdbButton.IsEnabled=true;}
+        finally{gate.StopLease(lease);adbCancellation=null;AdbButton.IsEnabled=true;}
     }
     private void HotkeysChanged(object sender,RoutedEventArgs e)
     {
