@@ -39,6 +39,23 @@
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="ThemeSegment" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Margin" Value="3"/><Setter Property="MinHeight" Value="38"/><Setter Property="Padding" Value="8,7"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="SegmentSurface" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="10" SnapsToDevicePixels="True">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+            <TextBlock x:Name="SelectedMark" Text="✓" Foreground="{TemplateBinding Foreground}" Visibility="Collapsed" Margin="0,0,5,0"/>
+            <ContentPresenter RecognizesAccessKey="True"/>
+          </StackPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="SegmentSurface" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource AccentText}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter TargetName="SelectedMark" Property="Visibility" Value="Visible"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SegmentSurface" Property="BorderBrush" Value="{DynamicResource Fg}"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="SegmentSurface" Property="BorderBrush" Value="{DynamicResource Fg}"/><Setter TargetName="SegmentSurface" Property="BorderThickness" Value="2"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <SolidColorBrush x:Key="Danger" Color="#FFB4BA"/><SolidColorBrush x:Key="DangerText" Color="#46121B"/>
   </Window.Resources>
   <Grid x:Name="ShellRoot" Margin="12">
     <Grid.ColumnDefinitions><ColumnDefinition Width="146"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -46,7 +63,7 @@
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Bottom">
           <TextBlock Text="Локальный режим" FontSize="11" Foreground="{DynamicResource Muted}" Margin="4,0,0,8"/>
-          <Button Content="Остановить всё" Click="StopLocal" FontSize="11" Padding="5,8" Margin="0" AutomationProperties.Name="Аварийная остановка всех действий"/>
+          <Button Content="Остановить всё" Click="StopLocal" Background="{DynamicResource Danger}" Foreground="{DynamicResource DangerText}" FontSize="11" Padding="5,8" Margin="0" AutomationProperties.Name="Аварийная остановка всех действий"/>
         </StackPanel>
         <StackPanel>
           <TextBlock Text="H1R0" FontSize="22" FontWeight="SemiBold" Margin="4,3,0,0"/>
@@ -72,9 +89,13 @@
         </StackPanel>
       </Border>
       <Border x:Name="ThemePage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
-        <StackPanel><TextBlock Text="Оформление" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/><WrapPanel><Button Content="Тёмная" Tag="Dark" Click="SetMode"/><Button Content="Светлая" Tag="Light" Click="SetMode"/><Button Content="По времени" Tag="Schedule" Click="SetMode"/><Button Content="Системная" Tag="System" Click="SetMode"/></WrapPanel>
+        <StackPanel><TextBlock Text="Оформление" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/><UniformGrid Columns="2" Margin="-3,0,-3,8"><RadioButton x:Name="ModeDark" Content="Тёмная" Tag="Dark" GroupName="ThemeModes" Style="{StaticResource ThemeSegment}" Click="SetMode"/><RadioButton x:Name="ModeLight" Content="Светлая" Tag="Light" GroupName="ThemeModes" Style="{StaticResource ThemeSegment}" Click="SetMode"/><RadioButton x:Name="ModeSchedule" Content="По времени" Tag="Schedule" GroupName="ThemeModes" Style="{StaticResource ThemeSegment}" Click="SetMode"/><RadioButton x:Name="ModeSystem" Content="Системная" Tag="System" GroupName="ThemeModes" Style="{StaticResource ThemeSegment}" Click="SetMode"/></UniformGrid>
           <TextBlock x:Name="StatusText" Margin="0,4,0,12"/>
-          <WrapPanel><TextBlock Text="Светлая с" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBox x:Name="StartText" Width="70" MaxLength="5" AutomationProperties.Name="Начало светлой темы"/><TextBlock Text="до" VerticalAlignment="Center" Margin="12,0,12,0"/><TextBox x:Name="EndText" Width="70" MaxLength="5" AutomationProperties.Name="Конец светлой темы"/><Button Content="Сохранить расписание" Click="SaveSchedule" Margin="12,0,0,0"/></WrapPanel>
+          <TextBlock Text="Расписание светлой темы" FontWeight="SemiBold" Margin="0,8,0,8"/>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel><TextBlock Text="Начало" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><TextBox x:Name="StartText" MinWidth="64" MaxLength="5" TextWrapping="NoWrap" TextChanged="ScheduleChanged" AutomationProperties.Name="Начало светлой темы"/></StackPanel>
+            <StackPanel Grid.Column="2"><TextBlock Text="Конец" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><TextBox x:Name="EndText" MinWidth="64" MaxLength="5" TextWrapping="NoWrap" TextChanged="ScheduleChanged" AutomationProperties.Name="Конец светлой темы"/></StackPanel>
+          </Grid><Button x:Name="SaveScheduleButton" Content="Сохранить расписание" Click="SaveSchedule" Margin="0,12,0,0"/>
           <TextBlock x:Name="MessageText" Foreground="{DynamicResource Muted}" Margin="0,12,0,0"/>
         </StackPanel>
       </Border>
@@ -82,7 +103,7 @@
         <StackPanel><TextBlock Text="Локальные инструменты" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <CheckBox x:Name="GamingCheck" Content="Игровой режим — запрет захвата" Checked="GamingChanged" Unchecked="GamingChanged" Foreground="{DynamicResource Fg}" Margin="0,0,0,12"/>
           <WrapPanel Margin="0,0,0,8"><TextBlock Text="Область снимка:" VerticalAlignment="Center" Margin="0,0,8,0"/><ComboBox x:Name="CaptureScope" SelectedIndex="0" MinWidth="190" AutomationProperties.Name="Область снимка"><ComboBoxItem Content="Основной монитор"/><ComboBoxItem Content="Все мониторы"/></ComboBox></WrapPanel>
-          <WrapPanel><Button Content="Диагностика" Click="LocalDiagnostics"/><Button Content="Сохранить скриншот" Click="CaptureScreen"/><Button Content="Сведения о файле" Click="InspectFile"/><Button x:Name="AdbButton" Content="Устройства ADB" Click="ListAdb"/></WrapPanel>
+          <WrapPanel><Button Content="Диагностика" Click="LocalDiagnostics"/><Button x:Name="CaptureButton" Content="Сохранить скриншот" Click="CaptureScreen" ToolTipService.ShowOnDisabled="True" ToolTip="Локальный снимок с вашим подтверждением"/><Button Content="Сведения о файле" Click="InspectFile"/><Button x:Name="AdbButton" Content="Устройства ADB" Click="ListAdb"/></WrapPanel>
           <TextBlock x:Name="ToolStatus" Text="Ожидание локального действия" Margin="0,8,0,0"/>
           <Border BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,18,0,0">
             <StackPanel>
@@ -99,8 +120,8 @@
         <StackPanel><TextBlock Text="Горячие клавиши — эксперимент" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <CheckBox x:Name="HotkeyCheck" Content="Разрешить наблюдение физических сочетаний" Foreground="{DynamicResource Fg}" Checked="HotkeysChanged" Unchecked="HotkeysChanged" Margin="0,0,0,8"/>
           <TextBlock Text="Без перехвата обычных кликов. Запись сочетания только в активном окне; в игровом режиме отключается. Пароли и текст не записываются." Foreground="{DynamicResource Muted}"/>
-          <WrapPanel Margin="0,12,0,0"><Button Content="Вызов окна" Tag="show" Click="RecordBinding"/><Button Content="Диагностика" Tag="diagnostics" Click="RecordBinding"/><Button Content="Остановка" Tag="stop" Click="RecordBinding"/><Button Content="Отмена записи" Click="CancelBinding"/><Button Content="Сбросить бинды" Click="ResetBindings"/></WrapPanel>
-          <TextBlock x:Name="HotkeyStatus" Text="Наблюдение выключено." Margin="0,8,0,0"/>
+          <WrapPanel Margin="0,12,0,0"><Button Content="Вызов окна" Tag="show" Click="RecordBinding"/><Button Content="Диагностика" Tag="diagnostics" Click="RecordBinding"/><Button Content="Остановка" Tag="stop" Click="RecordBinding"/><Button Content="Отмена записи" Click="CancelBinding"/><Button Content="Сбросить сочетания" Click="ResetBindings"/></WrapPanel>
+          <StackPanel x:Name="BindingRows" Margin="0,8,0,4"/><TextBlock x:Name="HotkeyStatus" Text="Наблюдение выключено." Margin="0,8,0,0"/>
         </StackPanel>
       </Border>
     </StackPanel>
