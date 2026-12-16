@@ -26,6 +26,11 @@ def main(out):
             def connect(value):
                 page.locator('#token').fill(value);page.locator('#connect').click()
             def tab(name): page.locator('#tab-'+name).click()
+            check(page.locator('#connect').evaluate("(el)=>getComputedStyle(el).transitionDuration.includes('0.18s')"),'bounded control transition')
+            page.emulate_media(reduced_motion='reduce')
+            check(page.locator('#connect').evaluate("(el)=>getComputedStyle(el).transitionDuration==='0s'"),'reduced motion disables transitions')
+            page.emulate_media(reduced_motion='no-preference')
+            check(page.locator('#lease-progress').evaluate("(el)=>getComputedStyle(el).appearance==='none'"),'custom session progress rendering')
             check(page.locator('#headline').inner_text()=='Ожидание связи','initial disconnected');shot('remote-disconnected')
             connect('invalid-fixture-token')
             page.wait_for_function("document.querySelector('#status').textContent.includes('401')")
