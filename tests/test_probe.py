@@ -43,6 +43,20 @@ class ProbeTests(unittest.TestCase):
         a,b = run("{", req(2, "ping"))
         self.assertEqual(a["error"]["code"], -32700)
         self.assertEqual(b["result"], {})
+    def test_oversized_frame_recovery(self):
+        # A JSON suffix inside the rejected frame must not execute.
+        suffix = json.dumps(req(77, "ping"))
+        a, b = run("x" * (65536 * 3) + suffix, req(2, "ping"))
+        self.assertEqual(a["error"]["code"], -32600)
+        self.assertIsNone(a["id"])
+        self.assertEqual(b["id"], 2)
+        self.assertEqual(b["result"], {})
+    def test_oversized_frame_at_eof(self):
+        proc = subprocess.run([sys.executable, str(ROOT / "server/probe.py")],
+                              input="x" * 70000, capture_output=True, text=True,
+                              timeout=5, check=True)
+        self.assertEqual(len(proc.stdout.splitlines()), 1)
+        self.assertEqual(json.loads(proc.stdout)["error"]["code"], -32600)
     def test_manifest(self):
         p = json.loads((ROOT / "plugin.json").read_text())
         c = json.loads((ROOT / "mcp.json").read_text())

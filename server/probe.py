@@ -69,14 +69,24 @@ class Probe:
 
 def main():
     probe = Probe()
-    for line in sys.stdin.buffer:
-        try:
-            if len(line) > 65536:
-                response = err(None, -32600, "Request too large")
-            else:
+    # Bounded reads avoid allocating an arbitrary-sized line before rejecting it.
+    stream = sys.stdin.buffer
+    limit = 65536
+    while True:
+        line = stream.readline(limit + 1)
+        if not line:
+            break
+        if len(line) > limit:
+            # Discard the remainder of this frame in bounded chunks. Never interpret
+            # a suffix of an oversized request as a fresh JSON-RPC message.
+            while line and not line.endswith(b"\n"):
+                line = stream.readline(limit + 1)
+            response = err(None, -32600, "Request too large")
+        else:
+            try:
                 response = probe.handle(json.loads(line))
-        except (ValueError, UnicodeError, RecursionError):
-            response = err(None, -32700, "Parse error")
+            except (ValueError, UnicodeError, RecursionError):
+                response = err(None, -32700, "Parse error")
         if response is not None:
             sys.stdout.write(json.dumps(response, ensure_ascii=True) + "\n")
             sys.stdout.flush()

@@ -11,12 +11,12 @@ using System.Runtime.InteropServices;
 using System.Windows.Interop;
 
 namespace Bridge.Desktop;
-public enum ThemeMode { Dark, Light, Schedule, System }
-public sealed record ThemeSettings(ThemeMode Mode = ThemeMode.Schedule, int Start = 480, int End = 1200)
+public enum BridgeThemeMode { Dark, Light, Schedule, System }
+public sealed record ThemeSettings(BridgeThemeMode Mode = BridgeThemeMode.Schedule, int Start = 480, int End = 1200)
 {
     public bool Valid => Enum.IsDefined(Mode) && Start is >= 0 and < 1440 && End is >= 0 and < 1440 && Start != End;
     public bool IsDark(int minute, bool systemDark) => Mode switch {
-        ThemeMode.Dark => true, ThemeMode.Light => false, ThemeMode.System => systemDark,
+        BridgeThemeMode.Dark => true, BridgeThemeMode.Light => false, BridgeThemeMode.System => systemDark,
         _ => !(Start < End ? minute >= Start && minute < End : minute >= Start || minute < End)
     };
 }
@@ -60,7 +60,7 @@ public partial class MainWindow : Window
             for (int i = 0; i < keys.Length; i++) Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(values[i]));
             appliedDark = dark;
         }
-        StatusText.Text = $"Режим: {settings.Mode switch { ThemeMode.Dark => "Тёмная", ThemeMode.Light => "Светлая", ThemeMode.Schedule => "По времени", _ => "Системная" }}  •  {(dark ? "тёмная" : "светлая")} тема";
+        StatusText.Text = $"Режим: {settings.Mode switch { BridgeThemeMode.Dark => "Тёмная", BridgeThemeMode.Light => "Светлая", BridgeThemeMode.Schedule => "По времени", _ => "Системная" }}  •  {(dark ? "тёмная" : "светлая")} тема";
     }
     private void Persist(ThemeSettings next)
     {
@@ -68,12 +68,12 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageText.Text = "Изменения применены только до закрытия: не удалось сохранить файл."; }
         settings = next; Apply();
     }
-    private void ToggleTheme(object sender, RoutedEventArgs e) => Persist(settings with { Mode = appliedDark == true ? ThemeMode.Light : ThemeMode.Dark });
-    private void SetMode(object sender, RoutedEventArgs e) { if (sender is Button { Tag: string value } && Enum.TryParse<ThemeMode>(value, out var mode)) Persist(settings with { Mode = mode }); }
+    private void ToggleTheme(object sender, RoutedEventArgs e) => Persist(settings with { Mode = appliedDark == true ? BridgeThemeMode.Light : BridgeThemeMode.Dark });
+    private void SetMode(object sender, RoutedEventArgs e) { if (sender is Button { Tag: string value } && Enum.TryParse<BridgeThemeMode>(value, out var mode)) Persist(settings with { Mode = mode }); }
     private void SaveSchedule(object sender, RoutedEventArgs e)
     {
         if (!TimeOnly.TryParseExact(StartText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) || !TimeOnly.TryParseExact(EndText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || start == end) { MessageText.Text = "Введите разные значения времени в формате ЧЧ:ММ."; return; }
-        Persist(new(ThemeMode.Schedule, start.Hour * 60 + start.Minute, end.Hour * 60 + end.Minute));
+        Persist(new(BridgeThemeMode.Schedule, start.Hour * 60 + start.Minute, end.Hour * 60 + end.Minute));
     }
     private void GamingChanged(object sender, RoutedEventArgs e) { gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true)adbCancellation?.Cancel(); if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(ToolStatus != null) ToolStatus.Text = "Разрешения отозваны при смене игрового режима."; }
     private void StopLocal(object sender, RoutedEventArgs e) { gate.Stop(); adbCancellation?.Cancel(); ToolStatus.Text = "Локальная сессия остановлена."; }
