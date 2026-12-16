@@ -27,12 +27,26 @@ Check(!new CaptureBounds(0,0,0,1440).IsValid,"zero screen rejected");
 Check(!new CaptureBounds(0,0,int.MaxValue,int.MaxValue).IsValid,"oversized screen rejected");
 Check(!new CaptureBounds(int.MaxValue,0,100,100).IsValid,"coordinate overflow rejected");
 var fast = new ChordEngine(); fast.Set("mouse",["Mouse 4","Mouse 5"]);
-for(int i=0;i<1000;i++){fast.Change("Mouse 4",true);fast.Change("Mouse 4",false);fast.Change("unused",true);fast.Change("unused",false);}
-long before=GC.GetAllocatedBytesForCurrentThread();
-for(int i=0;i<10000;i++){fast.Change("Mouse 4",true);fast.Change("Mouse 4",false);fast.Change("unused",true);fast.Change("unused",false);}
-long allocated=GC.GetAllocatedBytesForCurrentThread()-before;
-Console.WriteLine($"Chord synthetic allocation sample: {allocated} bytes / 40000 events");
-Check(allocated<=1024,"idle chord path allocation <=1 KiB per 40000 events");
+// The budget is for the warmed input path. Record cold and warm-up samples too;
+// do not mix first-use runtime/JIT initialization with steady-state allocation.
+// No outlier removal, retries or changed allocation limit for measured samples.
+static long SampleChordAllocations(ChordEngine engine)
+{
+    long before=GC.GetAllocatedBytesForCurrentThread();
+    for(int i=0;i<10000;i++){
+        engine.Change("Mouse 4",true);engine.Change("Mouse 4",false);
+        engine.Change("unused",true);engine.Change("unused",false);
+    }
+    return GC.GetAllocatedBytesForCurrentThread()-before;
+}
+for(int i=0;i<5;i++){
+    long warmup=SampleChordAllocations(fast);
+    Console.WriteLine($"Chord warmup {i+1}: {warmup} bytes / 40000 events");
+}
+long[] allocationSamples=new long[5];
+for(int i=0;i<allocationSamples.Length;i++)allocationSamples[i]=SampleChordAllocations(fast);
+for(int i=0;i<allocationSamples.Length;i++)Console.WriteLine($"Chord synthetic allocation sample {i+1}: {allocationSamples[i]} bytes / 40000 events");
+Check(allocationSamples.All(n=>n<=1024),"all five warmed chord samples <=1 KiB per 40000 events");
 fast.Change("unused",true);fast.Set("mouse",["unused","Mouse 5"]);
 Check(fast.Change("Mouse 5",true).Count==0,"untracked input not retained after rebind");
 fast.Change("unused",true);Check(fast.Change("Mouse 5",true).Count==0,"repeat is ignored after rebind");
