@@ -100,12 +100,14 @@ internal static class Program
             Mode("ModeDark");
             Go("NavTools");
             Click(Desc<Button>(root).Single(b=>Equals(b.Content,"Диагностика")&&b.Tag==null));
-            WaitUntil(w,()=>Status("ToolStatus").Contains("Архитектура"),"diagnostic queue completion");
-            Check(Status("ToolStatus").Contains("Архитектура")&&Status("ToolStatus").Contains("процессоров"),"actual local system diagnostics");
+            WaitUntil(w,()=>Named<Border>("DiagnosticCard").IsVisible,"diagnostic queue completion");
+            Check(Status("DiagnosticOs").Length>0&&Status("DiagnosticArch").Length>0&&int.TryParse(Status("DiagnosticCpu"),out int processors)&&processors>0,"actual structured local system diagnostics");
             Snapshot("desktop-diagnostics",true);
             Check(Status("HealthStatus").Contains("выключен"),"health IPC off by default");
             Click(Btn("Запустить канал"));
             Check(Status("HealthStatus").Contains("запущен")&&Status("HomeHealthStatus")==Status("HealthStatus"),"explicit local health start and real overview state");
+            Check(Named<TextBox>("HealthEndpoint").Visibility==Visibility.Collapsed&&Named<TextBox>("HealthEndpoint").Text=="","local endpoint hidden by default");
+            Click(Btn("Показать адрес"));
             string endpoint=Named<TextBox>("HealthEndpoint").Text;
             Check(endpoint.StartsWith("H1R0-Bridge-health-"),"ephemeral endpoint visible");
             var ping=Task.Run(async()=>{
@@ -117,6 +119,7 @@ internal static class Program
             });
             WaitUntil(w,()=>ping.IsCompleted,"actual desktop health pipe response");
             Check(ping.GetAwaiter().GetResult().Contains("health-only"),"desktop host responds over actual pipe");
+            Click(Btn("Скрыть адрес"));Check(Named<TextBox>("HealthEndpoint").Text==""&&Named<TextBox>("HealthEndpoint").Visibility==Visibility.Collapsed,"explicit hide clears endpoint field");
             Snapshot("desktop-ipc-active",true);
             Click(Btn("Остановить канал"));
             Check(Status("HealthStatus").Contains("остановлен")&&Named<TextBox>("HealthEndpoint").Text==""&&Status("HomeHealthStatus")==Status("HealthStatus"),"explicit stop clears IPC endpoint and overview");
@@ -130,7 +133,7 @@ internal static class Program
             var stopButton=Btn("Остановить всё");
             stopButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,stopButton));
             WaitUntil(w,()=> !(bool)typeof(MainWindow).GetField("diagnosticBusy",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(w)!,"stopped diagnostics settled");
-            Check(Status("ToolStatus").Contains("остановлена"),"stop status survives queued diagnostic completion");
+            Check(Status("ToolStatus").Contains("остановлена")&&Named<Border>("DiagnosticCard").Visibility==Visibility.Collapsed,"stop status survives queued diagnostic completion and clears result");
             Check(Status("HealthStatus").Contains("остановлен")&&Named<TextBox>("HealthEndpoint").Text=="","emergency stop also closes health host");
             Snapshot("desktop-diagnostic-stop",true);
             Named<ComboBox>("CaptureScope").SelectedIndex=1;Pump(w);
