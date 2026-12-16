@@ -21,5 +21,10 @@ chords.Reset(); chords.Change("mouse4",true,true); Check(chords.Change("mouse5",
 bool conflict=false;try { chords.Set("bad",["mouse4"]); } catch(InvalidOperationException){conflict=true;}
 Check(conflict,"subset conflict");
 chords.Remove("assistant");chords.Set("wheel",["mouse4","wheel-up"]);chords.Change("mouse4",true);Check(chords.Change("wheel-up",true).Count==1,"wheel chord");chords.Change("wheel-up",false);Check(chords.Change("wheel-up",true).Count==1,"wheel pulse rearm");
+Check(new CaptureBounds(-1920,0,4480,1440).IsValid,"dual monitor negative origin");
+Check(new CaptureBounds(0,-1080,2560,2520).IsValid,"vertical monitor arrangement");
+Check(!new CaptureBounds(0,0,0,1440).IsValid,"zero screen rejected");
+Check(!new CaptureBounds(0,0,int.MaxValue,int.MaxValue).IsValid,"oversized screen rejected");
+Check(!new CaptureBounds(int.MaxValue,0,100,100).IsValid,"coordinate overflow rejected");
 Console.WriteLine($"{count} checks passed");
 sealed class FakeTime : TimeProvider { long stamp; public override long TimestampFrequency=>1; public override long GetTimestamp()=>stamp; public void Advance(long seconds)=>stamp+=seconds; }
