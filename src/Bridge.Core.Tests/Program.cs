@@ -69,5 +69,37 @@ await using (var queue=new ReadOnlyTaskQueue(taskGate,2)) {
     await queue.DisposeAsync();
     Check((await queue.EnqueueDiagnostics(nextLease)).Status==LocalTaskStatus.Cancelled,"queue closed rejects new work");
 }
+var health = """{"v":1,"op":"health"}"""u8.ToArray();
+Check(Bridge.Core.Ipc.HealthPipe.IsHealthRequest(health),"IPC accepts exact health contract");
+Check(!Bridge.Core.Ipc.HealthPipe.IsHealthRequest("""{"v":1,"op":"shell"}"""u8.ToArray()),"IPC rejects unknown operation");
+Check(!Bridge.Core.Ipc.HealthPipe.IsHealthRequest("""{"v":1,"op":"health","args":{}}"""u8.ToArray()),"IPC rejects additional fields");
+Check(!Bridge.Core.Ipc.HealthPipe.IsHealthRequest("""{"v":1,"v":1,"op":"health"}"""u8.ToArray()),"IPC rejects duplicate fields");
+Check(!Bridge.Core.Ipc.HealthPipe.IsHealthRequest("""{"v":2,"op":"health"}"""u8.ToArray()),"IPC rejects unsupported version");
+Check(!Bridge.Core.Ipc.HealthPipe.IsHealthRequest("{"u8.ToArray()),"IPC rejects malformed JSON");
+using(var frame=new MemoryStream()){
+    await Bridge.Core.Ipc.HealthPipe.WriteFrameAsync(frame,health,CancellationToken.None);
+    frame.Position=0;
+    Check((await Bridge.Core.Ipc.HealthPipe.ReadFrameAsync(frame,CancellationToken.None)).SequenceEqual(health),"IPC frame roundtrip");
+}
+bool oversized=false;
+using(var frame=new MemoryStream(new byte[]{1,4,0,0})){
+    try{await Bridge.Core.Ipc.HealthPipe.ReadFrameAsync(frame,CancellationToken.None);}catch(InvalidDataException){oversized=true;}
+}
+Check(oversized,"IPC rejects oversized length before allocation");
+bool truncated=false;
+using(var frame=new MemoryStream(new byte[]{3,0,0,0,1})){
+    try{await Bridge.Core.Ipc.HealthPipe.ReadFrameAsync(frame,CancellationToken.None);}catch(EndOfStreamException){truncated=true;}
+}
+Check(truncated,"IPC rejects truncated payload");
+using(var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(10))){
+    string pipeName="H1R0-Bridge-test-"+Guid.NewGuid().ToString("N");
+    var serving=Bridge.Core.Ipc.HealthPipe.ServeOnceAsync(pipeName,deadline.Token);
+    using var client=new System.IO.Pipes.NamedPipeClientStream(".",pipeName,System.IO.Pipes.PipeDirection.InOut,System.IO.Pipes.PipeOptions.Asynchronous|System.IO.Pipes.PipeOptions.CurrentUserOnly);
+    await client.ConnectAsync(deadline.Token);
+    await Bridge.Core.Ipc.HealthPipe.WriteFrameAsync(client,health,deadline.Token);
+    var response=await Bridge.Core.Ipc.HealthPipe.ReadFrameAsync(client,deadline.Token);
+    Check(System.Text.Encoding.UTF8.GetString(response).Contains("\"capability\":\"health-only\""),"actual same-user named-pipe roundtrip");
+    await serving;
+}
 Console.WriteLine($"{count} checks passed");
 sealed class FakeTime : TimeProvider { long stamp; public override long TimestampFrequency=>1; public override long GetTimestamp()=>stamp; public void Advance(long seconds)=>stamp+=seconds; }
