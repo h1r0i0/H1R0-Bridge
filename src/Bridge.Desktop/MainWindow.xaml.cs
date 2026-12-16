@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private readonly SessionGate gate = new();
     private readonly ChordEngine chords = new();
     private RawChordInput? raw;
+    private long inputGeneration;
     private CancellationTokenSource? adbCancellation;
     private string? recording;
     private readonly HashSet<string> recordDown = new(StringComparer.Ordinal);
@@ -76,7 +77,14 @@ public partial class MainWindow : Window
         Persist(new(BridgeThemeMode.Schedule, start.Hour * 60 + start.Minute, end.Hour * 60 + end.Minute));
     }
     private void GamingChanged(object sender, RoutedEventArgs e) { gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true)adbCancellation?.Cancel(); if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(ToolStatus != null) ToolStatus.Text = "Разрешения отозваны при смене игрового режима."; }
-    private void StopLocal(object sender, RoutedEventArgs e) { gate.Stop(); adbCancellation?.Cancel(); ToolStatus.Text = "Локальная сессия остановлена."; }
+    private void StopLocal(object sender, RoutedEventArgs e)
+    {
+        gate.Stop(); adbCancellation?.Cancel();
+        inputGeneration++;
+        if(HotkeyCheck.IsChecked==true) HotkeyCheck.IsChecked=false;
+        else { raw?.Dispose(); raw=null; CancelRecord(); }
+        ToolStatus.Text = "Локальная сессия остановлена; наблюдение отключено.";
+    }
     private void LocalDiagnostics(object sender, RoutedEventArgs e)
     {
         if(adbCancellation!=null)return;
@@ -130,7 +138,7 @@ public partial class MainWindow : Window
     private void HotkeysChanged(object sender,RoutedEventArgs e)
     {
         if(HotkeyStatus==null)return;
-        if(HotkeyCheck.IsChecked!=true){raw?.Dispose();raw=null;CancelRecord();HotkeyStatus.Text="Наблюдение выключено.";return;}
+        if(HotkeyCheck.IsChecked!=true){inputGeneration++;raw?.Dispose();raw=null;CancelRecord();HotkeyStatus.Text="Наблюдение выключено.";return;}
         if(GamingCheck.IsChecked==true){HotkeyCheck.IsChecked=false;return;}
         try {raw ??= new RawChordInput((HwndSource)PresentationSource.FromVisual(this)!,OnRaw,ResetRaw,ObserveKey);ShowBindings();}
         catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or InvalidOperationException or ArgumentNullException){HotkeyCheck.IsChecked=false;HotkeyStatus.Text="Не удалось включить наблюдение.";}
@@ -182,8 +190,9 @@ public partial class MainWindow : Window
             var action=recording;var keys=recordAll.Order().ToArray();ResetRaw();
             try{chords.Set(action,keys);current[action]=keys;ShowBindings();if(!SaveBindings())HotkeyStatus.Text+="\nНе удалось сохранить; действует до закрытия.";}catch(Exception ex) when(ex is ArgumentException or InvalidOperationException){HotkeyStatus.Text="Сочетание конфликтует или слишком длинное. Старое сохранено.";}return;
         }
+        long generation=inputGeneration;
         foreach(var action in chords.Change(key,pressed)) Dispatcher.BeginInvoke(new Action(()=>{
-            if(raw==null||GamingCheck.IsChecked==true)return;
+            if(generation!=inputGeneration||raw==null||GamingCheck.IsChecked==true||recording!=null)return;
             if(action=="stop")StopLocal(this,new RoutedEventArgs());
             else if(action=="diagnostics")LocalDiagnostics(this,new RoutedEventArgs());
             else if(action=="show"){if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Activate();}
