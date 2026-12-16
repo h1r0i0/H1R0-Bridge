@@ -1,0 +1,61 @@
+"""Real loopback HTTP + Chromium; mobile viewport, not a physical phone."""
+import argparse, sys, threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'remote'))
+from server import Session, BoundedLoopbackServer, make_handler
+
+def main(out):
+    out.mkdir(parents=True,exist_ok=True)
+    s=Session()
+    server=BoundedLoopbackServer(('127.0.0.1',0),make_handler(s,0))
+    server.RequestHandlerClass=make_handler(s,server.server_port)
+    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+    checks=[]
+    def check(value,name):
+        if not value: raise AssertionError(name)
+        checks.append(name);print('PASS '+name,flush=True)
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch()
+            ctx=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=1,color_scheme='dark',is_mobile=True,has_touch=True)
+            page=ctx.new_page();errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+            page.goto(f'http://127.0.0.1:{server.server_port}/')
+            def shot(name): page.screenshot(path=str(out/(name+'.png')),full_page=True)
+            def connect(value):
+                page.locator('#token').fill(value);page.locator('#connect').click()
+            def tab(name): page.locator('#tab-'+name).click()
+            check(page.locator('#headline').inner_text()=='Ожидание связи','initial disconnected');shot('remote-disconnected')
+            connect('invalid-fixture-token')
+            page.wait_for_function("document.querySelector('#status').textContent.includes('401')")
+            check(page.locator('#token').input_value()=='','invalid token rejected by actual server');shot('remote-invalid-token')
+            connect(s.token)
+            page.wait_for_function("document.querySelector('#headline').textContent==='Связь установлена'")
+            check(page.locator('#os').inner_text()!='—' and page.locator('#arch').inner_text()!='—','actual server diagnostics')
+            check(page.locator('#lease').is_visible(),'live lease countdown')
+            check(page.locator('#token').input_value()=='','valid token cleared');shot('remote-live-dark')
+            page.locator('#theme').click();check(page.locator('html').get_attribute('data-theme')=='light','light toggle');shot('remote-live-light')
+            tab('settings');page.locator('#mode').select_option('dark');check(page.locator('html').get_attribute('data-theme')=='dark','dark mode')
+            page.locator('#mode').select_option('system');check(page.locator('html').get_attribute('data-theme')=='dark','system dark')
+            page.locator('#mode').select_option('schedule');page.locator('#start').fill('08:00');page.locator('#end').fill('08:00');page.locator('#save-schedule').click()
+            check('разных' in page.locator('#theme-status').inner_text(),'invalid schedule');shot('remote-invalid-schedule')
+            page.locator('#start').fill('22:00');page.locator('#end').fill('06:00');page.locator('#save-schedule').click()
+            check('сохранены' in page.locator('#theme-status').inner_text(),'schedule saved');shot('remote-settings')
+            tab('history');check('Связь проверена' in page.locator('#events').inner_text() and 'Ошибка подключения' in page.locator('#events').inner_text(),'actual session history')
+            check(s.token not in page.locator('#events').inner_text(),'no token in history');shot('remote-history')
+            page.locator('#clear-history').click();check('пока нет' in page.locator('#events').inner_text(),'history cleared')
+            tab('home');page.locator('#disconnect').click();check(s.authorized('Bearer '+s.token),'local disconnect keeps server token');shot('remote-local-disconnect')
+            token=s.token;connect(token);page.wait_for_function("document.querySelector('#headline').textContent==='Связь установлена'")
+            page.locator('#revoke').click();page.wait_for_function("document.querySelector('#status').textContent==='Сессия отозвана.'")
+            check(not s.authorized('Bearer '+token),'actual server revocation');shot('remote-revoked')
+            check(not errors,'no JS exceptions')
+            check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),'no horizontal overflow')
+            check(token not in (page.evaluate("localStorage.getItem('bridge-theme')") or ''),'token not persisted')
+            browser.close()
+        (out/'remote-results.txt').write_text('Live localhost HTTP and actual Chromium UI in mobile viewport. Not a real iPhone. No mocked fetch.\n'+'\n'.join(checks)+'\n',encoding='utf-8')
+        print('Live browser checks passed:',len(checks))
+    finally: server.shutdown();server.server_close();thread.join(timeout=5)
+
+if __name__=='__main__':
+    a=argparse.ArgumentParser();a.add_argument('output',type=Path);main(a.parse_args().output)

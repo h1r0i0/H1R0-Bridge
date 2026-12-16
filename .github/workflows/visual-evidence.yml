@@ -1,0 +1,44 @@
+name: Bridge visual evidence
+on:
+  pull_request:
+    branches: [development]
+    paths:
+      - 'tests/Bridge.Visual/**'
+      - 'tools/browser_live_evidence.py'
+      - '.github/workflows/visual-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet run --project tests/Bridge.Visual/Bridge.Visual.csproj -c Release -- evidence/desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bridge-WPF-visual-evidence
+          path: evidence/desktop/
+          if-no-files-found: warn
+  remote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/browser_live_evidence.py evidence/remote
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bridge-Remote-live-evidence
+          path: evidence/remote/
+          if-no-files-found: warn
