@@ -59,6 +59,25 @@ class PairedGateTests(unittest.TestCase):
         for i in range(9):self.f['events'].append(self.cycle('functional',self.f,'new'+str(i)))
         self.assertTrue(any('functional: 9/10' in x for x in self.check()))
         self.f['events'].append(self.cycle('functional',self.f,'new9'));self.assertEqual(self.check(),[])
+    def test_individual_over_budget_despite_valid_summary(self):
+        pair=self.p['events'][-1]['pair']
+        a=json.loads((self.root/pair['reports'][0]['evidence']).read_text())
+        a['results'][0]['measurement']=BUDGETS[a['results'][0]['test_id']]+1
+        pair['reports'][0]=self.put('overbudget-report.json',a)
+        for i,role in enumerate(('a','b')):
+            v=json.loads((self.root/pair['reviews'][i]['evidence']).read_text());v['report_a_sha256']=pair['reports'][0]['evidence_sha256']
+            pair['reviews'][i]=self.put('overbudget-review-'+role+'.json',v)
+        self.assertTrue(self.check())
+    def test_wrong_controller(self):
+        pair=self.f['events'][-1]['pair']
+        v=json.loads((self.root/pair['reviews'][1]['evidence']).read_text());v['controller']='qa-controller-a'
+        pair['reviews'][1]=self.put('wrong-controller.json',v)
+        self.assertTrue(self.check())
+    def test_no_raw_evidence_path(self):
+        pair=self.f['events'][-1]['pair']
+        a=json.loads((self.root/pair['reports'][0]['evidence']).read_text());a['results'][0].pop('evidence')
+        pair['reports'][0]=self.put('no-raw-evidence.json',a)
+        self.assertTrue(self.check())
     def test_real_gate_includes_pair_checker(self):
         d={'milestones':[dict(id=i,criteria=[dict(id=i,state='verified',evidence='no.txt')]) for i in IDS]}
         self.assertTrue(any(row[1]=='paired-acceptance' for row in check(d,'1.0',self.root)))
