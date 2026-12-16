@@ -8,6 +8,7 @@ on:
       - 'remote/**'
       - 'tests/Bridge.Visual/**'
       - 'tools/browser_live_evidence.py'
+      - 'tools/package_visual_evidence.py'
       - '.github/workflows/visual-evidence.yml'
   workflow_dispatch:
 permissions:
@@ -45,3 +46,28 @@ jobs:
           name: Bridge-Remote-live-evidence
           path: evidence/remote/
           if-no-files-found: warn
+
+  report:
+    needs: [desktop, remote]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bridge-WPF-visual-evidence
+          path: evidence/desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bridge-Remote-live-evidence
+          path: evidence/remote
+      - run: python -m pip install Pillow==11.1.0 reportlab==4.3.1
+      - run: python tools/package_visual_evidence.py evidence report --commit "${{ github.sha }}" --run "${{ github.run_id }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bridge-phone-visual-report
+          path: report/
+          if-no-files-found: error
