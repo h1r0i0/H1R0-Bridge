@@ -58,8 +58,8 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(len(proc.stdout.splitlines()), 1)
         self.assertEqual(json.loads(proc.stdout)["error"]["code"], -32600)
     def test_manifest(self):
-        p = json.loads((ROOT / "plugin.json").read_text())
-        c = json.loads((ROOT / "mcp.json").read_text())
+        p = json.loads((ROOT / "plugin.json").read_text(encoding='utf-8'))
+        c = json.loads((ROOT / "mcp.json").read_text(encoding='utf-8'))
         self.assertEqual(p["name"], "h1r0-bridge-probe")
         server = c["mcpServers"][p["name"]]
         self.assertEqual(server["type"], "stdio")
