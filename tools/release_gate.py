@@ -2,6 +2,7 @@
 import argparse
 from full_acceptance import acceptance_failures
 from performance_gate import performance_failures
+from paired_gate import paired_failures
 import json
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +33,7 @@ def check(data, target, root=ROOT):
     if target == "1.0":
         failures.extend(("1.0", "full-acceptance", e) for e in acceptance_failures(data, root))
         failures.extend(("1.0", "performance-acceptance", e) for e in performance_failures(data, root))
+        failures.extend(("1.0", "paired-acceptance", e) for e in paired_failures(data, root))
     return failures
 
 if __name__ == "__main__":
