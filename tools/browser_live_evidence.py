@@ -1,5 +1,5 @@
 """Real loopback HTTP + Chromium; mobile viewport, not a physical phone."""
-import argparse, sys, threading
+import argparse, sys, threading, json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
@@ -113,6 +113,40 @@ def main(out):
                     tab(section)
                     check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{section} fits {width} CSS px')
                     shot(f'remote-{section}-{width}')
+            # A distinct, real server-side short lease; no mocked fetch.
+            # Fixture changes only the server's session setup under its lock.
+            with s.lock:
+                fresh=Session()
+                s.token=fresh.token
+                s.deadline=s.clock()+4.5
+            page.set_viewport_size({'width':390,'height':844})
+            tab('home')
+            connect(s.token)
+            expect(page.locator('#headline')).to_have_text('Связь установлена',timeout=5000)
+            check(page.locator('#lease').is_visible(),'short actual session is shown')
+            expect(page.locator('#headline')).to_have_text('Срок сессии истёк',timeout=7000)
+            check(page.locator('#connection-hero').get_attribute('data-state')=='expired' and page.locator('#lease').is_hidden(),'expiry removes connected state and timer')
+            check(page.locator('#disconnect').is_disabled() and page.locator('#revoke').is_disabled(),'expired session disables actions')
+            shot('remote-expired')
+            # Capture actual browser requestAnimationFrame timing on twenty rapid palette
+            # changes. This is CI timing evidence only, not physical GPU performance.
+            frames=page.evaluate("""async () => {
+                const samples=[];
+                const target=document.getElementById('theme');
+                let previous=performance.now();
+                for(let i=0;i<20;i++){
+                    target.click();
+                    await new Promise(resolve=>requestAnimationFrame(now=>{
+                        samples.push({frame:i,delta_ms:now-previous,theme:document.documentElement.dataset.theme});
+                        previous=now;resolve();
+                    }));
+                }
+                return samples;
+            }""")
+            check(len(frames)==20 and all(x['theme'] in ('dark','light') for x in frames),'twenty actual theme transition frame samples')
+            check(all(frames[i]['theme']!=frames[i-1]['theme'] for i in range(1,len(frames))),'rapid theme toggles remain consistent')
+            (out/'remote-theme-frame-trace.json').write_text(json.dumps({'scope':'Chromium CI requestAnimationFrame intervals; not device timing or contrast proof','samples':frames},indent=2),encoding='utf-8')
+            check(not errors,'no JS errors after expiry and rapid theme changes')
             browser.close()
         (out/'remote-results.txt').write_text('Live localhost HTTP and actual Chromium UI in mobile viewport. Not a real iPhone. No mocked fetch.\n'+'\n'.join(checks)+'\n',encoding='utf-8')
         print('Live browser checks passed:',len(checks))

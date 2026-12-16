@@ -110,7 +110,7 @@ $('revoke').onclick=async()=>{
   const id=++generation,controller=new AbortController();
   active=controller;phase='revoking';controls();
   // Clear positive connection state immediately; success requires the server reply.
-  display(null);setCoreState('revoking');deadline=0;wallDeadline=0;$('status').textContent='Отзыв доступа...';
+  display(null);setCoreState('revoking');$('headline').textContent='Отзыв доступа';$('connection').textContent='Ожидаем подтверждение';deadline=0;wallDeadline=0;$('status').textContent='Отзыв доступа...';
   try{
     await request('/api/revoke','POST',credential,controller);
     if(id===generation)disconnect('Сессия отозвана.','Сессия отозвана');
