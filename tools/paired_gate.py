@@ -28,10 +28,13 @@ def paired_failures(data, root):
         p=(root/name).resolve()
         if root not in p.parents or not p.is_file(): raise ValueError('evidence missing or outside root')
         with p.open('rb') as stream:
-            if hashlib.file_digest(stream,'sha256').hexdigest()!=sha: raise ValueError('evidence hash mismatch')
-        if not parse: return sha
-        if p.stat().st_size>16*1024*1024: raise ValueError('oversized JSON evidence')
-        return json.loads(p.read_text(encoding='utf-8'))
+            if not parse:
+                if hashlib.file_digest(stream,'sha256').hexdigest()!=sha: raise ValueError('evidence hash mismatch')
+                return sha
+            payload=stream.read(16*1024*1024+1)
+        if len(payload)>16*1024*1024: raise ValueError('oversized JSON evidence')
+        if hashlib.sha256(payload).hexdigest()!=sha: raise ValueError('evidence hash mismatch')
+        return json.loads(payload.decode('utf-8'))
 
     def check_pair(event,inventory,domain):
         pair=event.get('pair')
@@ -100,7 +103,7 @@ def paired_failures(data, root):
                 streak=0;last='failed, blocked or wrong-build cycle';continue
             try:
                 check_pair(event,inventory,domain)
-            except (ValueError,OSError,RuntimeError,KeyError,TypeError):
+            except (ValueError,OSError,RuntimeError,KeyError,TypeError,OverflowError):
                 # Preserve the last failure reason without exposing local paths.
                 streak=0;last='invalid or missing paired reports/reviews/evidence';continue
             streak+=1;last=''
