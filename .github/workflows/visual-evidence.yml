@@ -3,6 +3,9 @@ on:
   pull_request:
     branches: [development]
     paths:
+      - 'src/Bridge.Desktop/**'
+      - 'src/Bridge.Core/**'
+      - 'remote/**'
       - 'tests/Bridge.Visual/**'
       - 'tools/browser_live_evidence.py'
       - '.github/workflows/visual-evidence.yml'
