@@ -24,6 +24,7 @@ public sealed class SessionGate(TimeProvider? clock = null)
         lock (sync) { if(gaming && (permissions & ~Permission.Diagnostics)!=0) throw new InvalidOperationException("Permission forbidden in gaming mode"); generation=checked(generation+1); allowed=permissions; started=time.GetTimestamp(); ttl=duration; active=true; return generation; }
     }
     public void Stop() { lock(sync) { active=false; allowed=Permission.None; } }
+    public void StopLease(long lease) { lock(sync) { if(lease==generation) { active=false; allowed=Permission.None; } } }
     public void SetGaming(bool value) { lock(sync) { gaming=value; if(value) { active=false; allowed=Permission.None; } } }
     public bool Allows(Permission required) => AllowsCore(required, null);
     public bool AllowsLease(Permission required, long lease) => AllowsCore(required, lease);
