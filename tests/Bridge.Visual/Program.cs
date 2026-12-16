@@ -31,6 +31,14 @@ internal static class Program
             }
             Button Btn(string caption)=>Desc<Button>(root).Single(b=>Equals(b.Content,caption));
             void Click(Button b){b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,b));Pump(w);}
+            void Mode(string name){
+                var radio=Named<RadioButton>(name);
+                radio.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,radio));Pump(w);
+                var selected=new[]{"ModeDark","ModeLight","ModeSchedule","ModeSystem"}.Where(n=>Named<RadioButton>(n).IsChecked==true).ToArray();
+                Check(selected.SequenceEqual(new[]{name}),"exactly one active theme mode "+name);
+                radio.ApplyTemplate();Pump(w);
+                Check(radio.Template.FindName("SelectedMark",radio) is TextBlock {Visibility:Visibility.Visible},"active theme has non-colour marker "+name);
+            }
             void Go(string page){
                 var nav=Named<RadioButton>(page);
                 nav.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent,nav));Pump(w);
@@ -48,8 +56,8 @@ internal static class Program
             }
             Check(Named<Border>("HomePage").IsVisible&&!Named<Border>("ThemePage").IsVisible,"home page initially selected");
             Go("NavTheme");
-            Click(Btn("Тёмная"));
-            var button=Btn("Тёмная");button.ApplyTemplate();Pump(w);
+            Mode("ModeDark");
+            var button=Btn("Переключить тему");button.ApplyTemplate();Pump(w);
             var border=button.Template.FindName("Shell",button) as Border;
             Check(border is not null && border.CornerRadius.TopLeft==10,"actual Aura Nexus rounded button template");
             Check(button.MinHeight>=36,"button minimum target height");
@@ -60,7 +68,7 @@ internal static class Program
             Go("NavTools");Snapshot("desktop-dark-tools",true);
             Go("NavHotkeys");Snapshot("desktop-dark-bindings",true);
             Go("NavTheme");
-            Click(Btn("Светлая"));
+            Mode("ModeLight");
             Check(((SolidColorBrush)w.Resources["Bg"]).Color==Color.FromRgb(238,240,247),"light theme resource");
             Check(Named<TextBox>("StartText").Background is SolidColorBrush fieldLight && fieldLight.Color==Color.FromRgb(238,240,247),"light field background resource");
             Snapshot("desktop-light-theme");
@@ -69,14 +77,15 @@ internal static class Program
             Go("NavHotkeys");Snapshot("desktop-light-bindings",true);
             Go("NavTheme");
             Click(Btn("Переключить тему"));Check(Status("StatusText").Contains("Тёмная"),"theme toggle");
-            Click(Btn("Системная"));Check(Status("StatusText").Contains("Системная"),"system theme");
+            Mode("ModeSystem");Check(Status("StatusText").Contains("Системная"),"system theme");
             Named<TextBox>("StartText").Text="08:00";Named<TextBox>("EndText").Text="08:00";
-            Click(Btn("Сохранить расписание"));Check(Status("MessageText").Contains("разные"),"invalid schedule rejected");
+            Check(!Named<Button>("SaveScheduleButton").IsEnabled&&Status("MessageText").Contains("разные"),"invalid schedule rejected before saving");
             Snapshot("desktop-invalid-schedule");
             Named<TextBox>("StartText").Text="22:00";Named<TextBox>("EndText").Text="06:00";
-            Click(Btn("Сохранить расписание"));Check(Status("StatusText").Contains("По времени")&&Status("MessageText").Contains("сохранены"),"overnight schedule saved");
+            Check(Named<Button>("SaveScheduleButton").IsEnabled,"valid schedule can be saved");
+            Click(Btn("Сохранить расписание"));Check(Status("StatusText").Contains("По времени")&&Status("MessageText").Contains("сохранены")&&Named<RadioButton>("ModeSchedule").IsChecked==true,"overnight schedule saved and selected");
             Snapshot("desktop-schedule");
-            Click(Btn("Тёмная"));
+            Mode("ModeDark");
             Go("NavTools");
             Click(Desc<Button>(root).Single(b=>Equals(b.Content,"Диагностика")&&b.Tag==null));
             WaitUntil(w,()=>Status("ToolStatus").Contains("Архитектура"),"diagnostic queue completion");
@@ -117,12 +126,18 @@ internal static class Program
             Click(Btn("Запустить канал"));
             Named<CheckBox>("GamingCheck").IsChecked=true;Pump(w);
             Check(!Named<Button>("StartHealthButton").IsEnabled&&Status("HealthStatus").Contains("игровом"),"game mode revokes local channel and blocks restart");
-            Click(Btn("Сохранить скриншот"));Check(Status("ToolStatus").Contains("заблокирован"),"gaming blocks screenshot before dialogs");
+            Check(!Named<Button>("CaptureButton").IsEnabled&&!Named<ComboBox>("CaptureScope").IsEnabled&&Status("ToolStatus").Contains("заблокирован"),"gaming blocks screenshot controls and explains reason");
+            Click(Btn("Сохранить скриншот"));Check(Status("ToolStatus").Contains("заблокирован"),"gaming handler still rejects synthetic click");
             Snapshot("desktop-gaming-block",true);
             Named<CheckBox>("GamingCheck").IsChecked=false;
             Go("NavHotkeys");
             Click(Btn("Вызов окна"));Check(Status("HotkeyStatus").Contains("наблюдение"),"hotkey recording requires explicit observation");
-            Click(Btn("Сбросить бинды"));Check(Status("HotkeyStatus").Contains("show:"),"reset bindings");
+            Click(Btn("Сбросить сочетания"));
+            var rows=Named<StackPanel>("BindingRows");var labels=Desc<TextBlock>(rows).Select(x=>x.Text).ToArray();
+            Check(rows.Children.Count==3&&labels.Contains("Вызов окна")&&labels.Contains("Аварийная остановка"),"localized binding rows");
+            Check(labels.Contains("Лев. Ctrl")&&labels.Contains("Лев. Alt")&&labels.Contains("H")&&labels.Contains("Esc")&&!labels.Any(x=>x.Contains("show:")),"localized physical keycaps");
+            Check(Desc<Border>(rows).Count()>=9,"actual keycap borders");
+            Check(Btn("Остановить всё").Background is SolidColorBrush danger&&danger.Color==((SolidColorBrush)w.Resources["Danger"]).Color,"distinct emergency stop color");
             Snapshot("desktop-bindings",true);
             Click(Btn("Остановить всё"));Check(Status("ToolStatus").Contains("остановлена")&&Named<CheckBox>("HotkeyCheck").IsChecked!=true,"emergency stop state");
             Snapshot("desktop-stopped",true);
