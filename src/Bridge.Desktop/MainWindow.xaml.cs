@@ -98,15 +98,20 @@ public partial class MainWindow : Window
         diagnosticBusy=true;
         ToolStatus.Text="Получение локальной диагностики...";
         try {
-            var result=await taskQueue.EnqueueDiagnostics(lease);
-            if(closing || generation!=operationGeneration || !gate.AllowsLease(Permission.Diagnostics,lease))return;
-            ToolStatus.Text=result is {Status:LocalTaskStatus.Completed,Summary:{ } data}
-                ? $"ОС: {data.Os}\nАрхитектура: {data.Architecture}\nЛогических процессоров: {data.LogicalProcessors}"
-                : "Диагностика не выполнена: "+result.Status;
-        } finally {
-            gate.StopLease(lease);
-            diagnosticBusy=false;
-        }
+            var result=await taskQueue.EnqueueDiagnostics(lease).ConfigureAwait(false);
+            if(Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)return;
+            await Dispatcher.InvokeAsync(() => {
+                try {
+                    if(closing || generation!=operationGeneration || !gate.AllowsLease(Permission.Diagnostics,lease))return;
+                    ToolStatus.Text=result is {Status:LocalTaskStatus.Completed,Summary:{ } data}
+                        ? $"ОС: {data.Os}\nАрхитектура: {data.Architecture}\nЛогических процессоров: {data.LogicalProcessors}"
+                        : "Диагностика не выполнена: "+result.Status;
+                } finally { diagnosticBusy=false; }
+            }).Task.ConfigureAwait(false);
+        } catch(OperationCanceledException) when(Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) {
+            // The window dispatcher is no longer able to accept UI work.
+        } finally { gate.StopLease(lease); }
+
     }
     private void InspectFile(object sender, RoutedEventArgs e)
     {
