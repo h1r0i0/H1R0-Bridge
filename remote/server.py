@@ -96,7 +96,7 @@ def make_handler(session, port):
         def do_GET(self):
             if not self.valid_host() or not self.valid_origin(): return self.send(403)
             if self.path == '/': return self.send(200, PAGE, 'text/html; charset=utf-8')
-            if self.path in ('/app.js','/style.css'):
+            if self.path in ('/app.js','/style.css','/tokens.css'):
                 name=self.path[1:]; return self.send(200,Path(__file__).with_name(name).read_bytes(),'text/javascript' if name.endswith('.js') else 'text/css')
             if self.path != '/api/status': return self.send(404)
             remaining = session.remaining(self.authorization())
