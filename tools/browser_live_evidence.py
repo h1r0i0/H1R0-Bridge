@@ -115,6 +115,10 @@ def main(out):
                     tab(section)
                     check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{section} fits {width} CSS px')
                     shot(f'remote-{section}-{width}')
+            # Compare to the requested viewport: mobile Chromium can silently
+            # expand innerWidth to fit overflowing content, making scrollWidth<=innerWidth pass.
+            def strict_viewport(p,width):
+                return p.evaluate("""width => document.documentElement.scrollWidth<=width && innerWidth<=width && document.documentElement.clientWidth<=width""",width)
             # Measure actual text fragments, not merely document overflow.
             def labels_fit(p):
                 return p.evaluate("""() => [...document.querySelectorAll('nav button span,.actions button')].every(el => {
@@ -157,7 +161,7 @@ def main(out):
                         tab(section)
                         check(page.locator('nav svg').count()==3,f'{section} semantic navigation icons')
                         check(labels_fit(page),f'{mode} {section} {width} labels fit on one line')
-                        check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{mode} {section} fits {width}')
+                        check(strict_viewport(page,width),f'{mode} {section} fits requested {width} without viewport expansion')
                         if section=='home':
                             check(page.locator('.orbit').evaluate("el => (el.clientWidth-el.querySelector('.orb').offsetWidth)/2-12 >= 4"),f'{width} orb ring clearance')
                         shot(f'remote-{mode}-{section}-{width}')
@@ -249,14 +253,19 @@ def main(out):
             check(page3.evaluate('devicePixelRatio')==3,'3x Chromium rasterization')
             page3.screenshot(path=str(out/'remote-dark-home-3x.png'),full_page=True)
             page3.locator('#tab-settings').click();page3.screenshot(path=str(out/'remote-dark-settings-3x.png'),full_page=True)
-            page3.set_viewport_size({'width':320,'height':844})
             page3.evaluate("document.documentElement.style.fontSize='200%'")
             check(page3.evaluate("getComputedStyle(document.body).fontSize")== '32px','actual CSS text scales to 200%')
-            for section in ('home','settings','history'):
-                page3.locator('#tab-'+section).click()
-                check(page3.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'200% CSS text {section} fits 320')
-                check(labels_fit(page3),f'200% CSS text {section} labels remain intact')
-                page3.screenshot(path=str(out/f'remote-text200-{section}-320-3x.png'),full_page=True)
+            for theme in ('dark','light'):
+                page3.locator('#tab-settings').click();page3.locator('#mode').select_option(theme)
+                for width in (320,360,390,430):
+                    page3.set_viewport_size({'width':width,'height':844})
+                    for section in ('home','settings','history'):
+                        page3.locator('#tab-'+section).click()
+                        metrics=page3.evaluate("""() => ({scroll:document.documentElement.scrollWidth,inner:innerWidth,client:document.documentElement.clientWidth})""")
+                        check(strict_viewport(page3,width),f'200% {theme} {section} fits requested {width}: {metrics}')
+                        check(labels_fit(page3),f'200% {theme} {section} {width} labels remain intact')
+                        if width==320:
+                            page3.screenshot(path=str(out/f'remote-text200-{theme}-{section}-320-3x.png'),full_page=True)
             ctx3.close()
             browser.close()
         (out/'remote-results.txt').write_text('Live localhost HTTP and actual Chromium UI in mobile viewport. Not a real iPhone. No mocked fetch.\n'+'\n'.join(checks)+'\n',encoding='utf-8')
