@@ -23,4 +23,14 @@
   <Color x:Key="OrbMidColor">#C8B2FF</Color>
   <Color x:Key="OrbEdgeColor">#7655B8</Color>
   <Color x:Key="OrbRingColor">#C5ADFF</Color>
+  <CornerRadius x:Key="RadiusMicro">2</CornerRadius>
+  <CornerRadius x:Key="RadiusScroll">4</CornerRadius>
+  <CornerRadius x:Key="RadiusCheck">5</CornerRadius>
+  <CornerRadius x:Key="RadiusKeycap">6</CornerRadius>
+  <CornerRadius x:Key="RadiusSmall">8</CornerRadius>
+  <CornerRadius x:Key="RadiusPopup">9</CornerRadius>
+  <CornerRadius x:Key="RadiusButton">10</CornerRadius>
+  <CornerRadius x:Key="RadiusMedium">12</CornerRadius>
+  <CornerRadius x:Key="RadiusPanel">16</CornerRadius>
+  <CornerRadius x:Key="RadiusLarge">20</CornerRadius>
 </ResourceDictionary>

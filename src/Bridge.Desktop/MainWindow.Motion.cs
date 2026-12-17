@@ -43,11 +43,12 @@ public partial class MainWindow
     private void ControlMotion(object sender,RoutedEventArgs e)
     {
         if(!DecorativeMotionEnabled||sender is not Control control||!control.IsEnabled||!control.IsVisible)return;
-        if(ReferenceEquals(control,EmergencyStopButton)||ReferenceEquals(control,StopHealthButton)||ReferenceEquals(control,GamingCheck))return;
+        if(ReferenceEquals(control,EmergencyStopButton)||ReferenceEquals(control,StopHealthButton)||ReferenceEquals(control,GamingCheck)||(ReferenceEquals(control,HomeChannelButton)&&healthHost!=null))return;
         if(control.Template?.FindName("Feedback",control) is not Border feedback)return;
         long generation=++motionGeneration;feedbackAnimations[feedback]=generation;
         double strength=settings.Intensity switch {BridgeVisualIntensity.Soft=>.06,BridgeVisualIntensity.Pulse=>.14,_=>.10};
-        var a=new DoubleAnimation(strength,0,new Duration(TimeSpan.FromMilliseconds(e is MouseButtonEventArgs?120:180))){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};
+        double target=(double)feedback.GetAnimationBaseValue(OpacityProperty);
+        var a=new DoubleAnimation(Math.Max(feedback.Opacity,strength),target,new Duration(TimeSpan.FromMilliseconds(e is MouseButtonEventArgs?AuraMotion.FastMs:AuraMotion.ControlMs))){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};
         a.Completed+=(_,_)=>{if(feedbackAnimations.TryGetValue(feedback,out long current)&&current==generation){feedback.BeginAnimation(OpacityProperty,null);feedbackAnimations.Remove(feedback);}};
         feedback.BeginAnimation(OpacityProperty,a,HandoffBehavior.SnapshotAndReplace);
     }
@@ -58,7 +59,7 @@ public partial class MainWindow
         pageMotion=null;pageMotionTarget=null;
         if(!DecorativeMotionEnabled)return;
         var transform=new TranslateTransform();target.RenderTransform=transform;pageMotion=transform;pageMotionTarget=target;
-        transform.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(3,0,new Duration(TimeSpan.FromMilliseconds(180))){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
+        transform.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(3,0,new Duration(TimeSpan.FromMilliseconds(AuraMotion.ControlMs))){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
     }
     private void SetHealthVisual(bool active)
     {
@@ -69,7 +70,7 @@ public partial class MainWindow
         // This is a local health-host start, not a ChatGPT connection.
         if(!active||!DecorativeMotionEnabled||!HomeOrb.IsVisible)return;
         double max=settings.Intensity switch {BridgeVisualIntensity.Soft=>1.025,BridgeVisualIntensity.Pulse=>1.065,_=>1.045};
-        DoubleAnimationUsingKeyFrames Pulse(){var a=new DoubleAnimationUsingKeyFrames{Duration=new Duration(TimeSpan.FromMilliseconds(320)),FillBehavior=FillBehavior.Stop};a.KeyFrames.Add(new LinearDoubleKeyFrame(1,KeyTime.FromPercent(0)));a.KeyFrames.Add(new EasingDoubleKeyFrame(max,KeyTime.FromPercent(.55),new CubicEase{EasingMode=EasingMode.EaseOut}));a.KeyFrames.Add(new LinearDoubleKeyFrame(1,KeyTime.FromPercent(1)));return a;}
+        DoubleAnimationUsingKeyFrames Pulse(){var a=new DoubleAnimationUsingKeyFrames{Duration=new Duration(TimeSpan.FromMilliseconds(AuraMotion.ConnectedMs)),FillBehavior=FillBehavior.Stop};a.KeyFrames.Add(new LinearDoubleKeyFrame(1,KeyTime.FromPercent(0)));a.KeyFrames.Add(new EasingDoubleKeyFrame(max,KeyTime.FromPercent(.55),new CubicEase{EasingMode=EasingMode.EaseOut}));a.KeyFrames.Add(new LinearDoubleKeyFrame(1,KeyTime.FromPercent(1)));return a;}
         scale.BeginAnimation(ScaleTransform.ScaleXProperty,Pulse());scale.BeginAnimation(ScaleTransform.ScaleYProperty,Pulse());
     }
     private void CancelDecorativeMotion()
