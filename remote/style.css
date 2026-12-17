@@ -9,7 +9,7 @@ header,.brand,.sectionhead,footer{display:flex;align-items:center;justify-conten
 header{flex-wrap:wrap}.brand{justify-content:flex-start;min-width:0;flex:1 1 12em}.brand>div{min-width:0;overflow-wrap:normal;word-break:normal}.brand strong,.brand small{overflow-wrap:normal;word-break:normal}header>button{flex:none}
 .mark{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:var(--radius-medium);color:var(--on);background:var(--accent);font-weight:750;font-size:1.4375rem}
 .brand small{display:block;font-size:0.75rem;letter-spacing:1px}small,.eyebrow{color:var(--muted);font-size:0.75rem;letter-spacing:.5px}
-h1{font-size:1.625rem;margin:5px 0;letter-spacing:-.7px;overflow-wrap:anywhere}h2{font-size:1.1875rem;margin:0 0 10px;letter-spacing:-.3px}
+h1{font-size:1.625rem;margin:5px 0;letter-spacing:-.7px;overflow-wrap:break-word}h2{font-size:1.1875rem;margin:0 0 10px;letter-spacing:-.3px}
 .sectionhead{flex-wrap:wrap;gap:4px}.sectionhead small{margin-bottom:10px}
 p,footer{color:var(--muted);font-size:0.875rem;margin:7px 0 14px}footer{font-size:0.75rem;letter-spacing:.3px;flex-wrap:wrap}
 label{display:block;font-size:0.8125rem;color:var(--muted);margin:7px 0}
@@ -37,9 +37,9 @@ input[aria-invalid=true]{border:2px solid var(--danger)}#theme-status.invalid{co
 .session-bar[data-state=error] small,.session-bar[data-state=expired] small{color:var(--danger)}
 .session-bar[data-state=revoking] small{color:var(--warn)}
 .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9em),1fr));gap:8px}.actions button{width:100%;padding-inline:6px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
-.facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:12px 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5em),1fr));gap:8px;margin:12px 0}
 .facts>div{display:grid;grid-template-rows:auto 1fr;align-content:start;gap:4px;background:var(--soft);border-radius:var(--radius-medium);padding:10px;min-width:0}
-.facts small{min-height:3em;line-height:1.4;letter-spacing:0}.facts strong{display:block;font-size:0.875rem;overflow-wrap:anywhere;line-height:1.4;align-self:start}
+.facts small{min-height:3em;line-height:1.4;letter-spacing:0;overflow-wrap:break-word}.facts strong{display:block;font-size:0.875rem;overflow-wrap:anywhere;line-height:1.4;align-self:start}
 .lease{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:0.8125rem;color:var(--muted);padding:10px 0}.lease strong{color:var(--fg);font-variant-numeric:tabular-nums}
 progress{grid-column:1/-1;width:100%;height:6px;accent-color:var(--accent);border:none;appearance:none;-webkit-appearance:none;background:var(--soft);border-radius:var(--radius-small);overflow:hidden}
 progress::-webkit-progress-bar{background:var(--soft);border-radius:var(--radius-small)}progress::-webkit-progress-value{background:var(--accent);border-radius:var(--radius-small)}progress::-moz-progress-bar{background:var(--accent);border-radius:var(--radius-small)}
@@ -82,3 +82,9 @@ nav button span{white-space:nowrap;overflow-wrap:normal;word-break:normal}
 :root[data-motion=reduced] :is(#disconnect,#revoke){transition:none!important;transform:none!important}
 :root.theme-switching :is(button,input,select){transition:none!important}
 @media(prefers-reduced-motion:reduce){:root[data-motion=reduced] :is(button,input,select){transition:none!important}}
+
+/* Keep the actual layout viewport at its requested width even with enlarged text. */
+main,section,.sectionhead>*{min-width:0}.sectionhead h2{max-width:100%;overflow-wrap:break-word}
+input,select{min-width:0}.dot{flex:none}.mark{font-size:min(1.4375rem,32px)}
+.event-mark{width:1.5em;height:1.5em}
+@media(max-width:350px){h1{font-size:1.25rem}h2{font-size:1rem}.facts small{min-height:0}}
