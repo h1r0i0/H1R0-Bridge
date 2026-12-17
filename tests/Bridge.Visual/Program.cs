@@ -92,7 +92,7 @@ internal static class Program
             var field=Named<TextBox>("StartText");field.ApplyTemplate();Pump(w);
             Check(field.Template.FindName("FieldShell",field) is Border {CornerRadius.TopLeft:8},"rounded theme-aware text field");
             Snapshot("desktop-dark-theme");
-            Go("NavHome");Check(Status("HomeHealthStatus")=="Канал выключен","overview reflects actual disabled channel");Snapshot("desktop-dark-top");Snapshot("desktop-dark-top-render2x",false,2);
+            Go("NavHome");Check(Status("HomeHealthStatus")=="Канал выключен"&&Status("HealthStatus").Contains("выключен")&&!Named<Button>("StopHealthButton").IsEnabled,"overview and tools reflect default disabled channel");Snapshot("desktop-dark-top");Snapshot("desktop-dark-top-render2x",false,2);
             Click(Named<Button>("HomeChannelButton"));Check(Status("HomeHealthStatus").Contains("запущен"),"overview starts real local channel");Snapshot("desktop-home-channel-active");Click(Named<Button>("HomeChannelButton"));Check(Status("HomeHealthStatus").Contains("остановлен"),"overview stops real local channel");
             Go("NavTools");Snapshot("desktop-dark-tools",true);
             var scope=Named<ComboBox>("CaptureScope");scope.ApplyTemplate();Pump(w);
@@ -133,7 +133,7 @@ internal static class Program
             WaitUntil(w,()=>Named<Border>("DiagnosticCard").IsVisible,"diagnostic queue completion");
             Check(Status("DiagnosticOs").Length>0&&Status("DiagnosticArch").Length>0&&int.TryParse(Status("DiagnosticCpu"),out int processors)&&processors>0,"actual structured local system diagnostics");
             Snapshot("desktop-diagnostics",true);
-            Check(Status("HealthStatus").Contains("выключен"),"health IPC off by default");
+            Check(Status("HealthStatus").Contains("остановлен")&&Named<TextBox>("HealthEndpoint").Text==""&&!Named<Button>("StopHealthButton").IsEnabled,"health IPC remains stopped after overview test");
             Click(Btn("Запустить канал"));
             Check(Status("HealthStatus").Contains("запущен")&&Status("HomeHealthStatus")==Status("HealthStatus"),"explicit local health start and real overview state");
             Check(Named<TextBox>("HealthEndpoint").Visibility==Visibility.Collapsed&&Named<TextBox>("HealthEndpoint").Text=="","local endpoint hidden by default");
