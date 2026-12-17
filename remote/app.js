@@ -7,7 +7,7 @@ let themeFrame=0,pageMotion=null;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function stopMotion(){pageMotion?.cancel();pageMotion=null;}
 function motionAllowed(){return cfg.motion==='full'&&!reduced.matches;}
-function apply(){const now=new Date(),m=now.getHours()*60+now.getMinutes(),a=mins(cfg.start),b=mins(cfg.end),light=a<b?m>=a&&m<b:m>=a||m<b;const root=document.documentElement,next=(cfg.mode==='dark'||(cfg.mode==='system'&&media.matches)||(cfg.mode==='schedule'&&!light))?'dark':'light';if(root.dataset.theme!==next){root.classList.add('theme-switching');root.dataset.theme=next;cancelAnimationFrame(themeFrame);themeFrame=requestAnimationFrame(()=>{themeFrame=requestAnimationFrame(()=>root.classList.remove('theme-switching'));});}$('schedule').hidden=cfg.mode!=='schedule';root.dataset.motion=cfg.motion;root.dataset.effects=cfg.effects;if(!motionAllowed())stopMotion();$('motion-status').textContent=motionAllowed()?'Короткие эффекты включены. Отзыв доступа мгновенный.':'Декоративное движение отключено настройкой или системой.';}
+function apply(){const now=new Date(),m=now.getHours()*60+now.getMinutes(),a=mins(cfg.start),b=mins(cfg.end),light=a<b?m>=a&&m<b:m>=a||m<b;const root=document.documentElement,next=(cfg.mode==='dark'||(cfg.mode==='system'&&media.matches)||(cfg.mode==='schedule'&&!light))?'dark':'light';if(root.dataset.theme!==next){root.classList.add('theme-switching');root.dataset.theme=next;cancelAnimationFrame(themeFrame);themeFrame=requestAnimationFrame(()=>{themeFrame=requestAnimationFrame(()=>root.classList.remove('theme-switching'));});}$('schedule').hidden=cfg.mode!=='schedule';root.dataset.motion=cfg.motion;root.dataset.effects=cfg.effects;if(!motionAllowed())stopMotion();$('motion-status').textContent=reduced.matches?'Анимации отключены системой.':cfg.motion==='off'?'Анимации выключены.':cfg.motion==='reduced'?'Только короткие изменения цвета, без перемещения.':'Короткие эффекты включены. Отзыв доступа мгновенный.';}
 function save(){try{localStorage.setItem('bridge-theme',JSON.stringify(cfg));$('theme-status').textContent='Настройки сохранены.';}catch{$('theme-status').textContent='Настройки действуют до закрытия вкладки.';}apply();}
 $('mode').value=cfg.mode;$('start').value=cfg.start;$('end').value=cfg.end;$('motion').value=cfg.motion;$('effects').value=cfg.effects;
 $('motion').onchange=()=>{cfg.motion=$('motion').value;stopMotion();save();};$('effects').onchange=()=>{cfg.effects=$('effects').value;save();};reduced.addEventListener('change',apply);
@@ -29,7 +29,7 @@ function log(type){if(!Object.hasOwn(EVENT_TYPES,type))return;events.unshift({ti
 $('clear-history').onclick=()=>{events=[];drawEvents();};
 function setStatus(message,code=''){$('status-message').textContent=message;$('status-code').textContent=code;$('status-code').hidden=!code;}
 // Session state is authoritative; old network responses cannot revive a stopped UI.
-function setCoreState(state){$('connection-hero').dataset.state=state;$('status').dataset.state=state;$('global-session').dataset.state=state;const names={idle:'Не подключено',checking:'Проверка',connected:'Только чтение',error:'Ошибка',revoked:'Доступ отозван',expired:'Срок истёк',disconnected:'Локально отключено',revoking:'Ожидаем отзыв'};$('global-state').textContent=names[state]||'Не подключено';}
+function setCoreState(state){$('connection-hero').dataset.state=state;$('status').dataset.state=state;$('global-session').dataset.state=state;const names={idle:'Не подключено',checking:'Проверка',connected:'Только чтение',error:'Ошибка',revoked:'Отозвана',expired:'Истекла',disconnected:'Отключена',revoking:'Ожидаем отзыв'};$('global-state').textContent=names[state]||'Не подключено';}
 function display(data){
   setCoreState(data?'connected':'idle');
   $('headline').textContent=data?'Связь установлена':'Ожидание связи';
@@ -131,7 +131,7 @@ $('revoke').onclick=async()=>{
   display(null);setCoreState('revoking');$('headline').textContent='Отзыв доступа';$('connection').textContent='Ожидаем подтверждение';deadline=0;wallDeadline=0;setStatus('Отзыв доступа...');
   try{
     await request('/api/revoke','POST',credential,controller);
-    if(id===generation)disconnect('Сессия отозвана.','revoked');
+    if(id===generation)disconnect('Для новой связи нужен новый токен.','revoked');
   }catch(e){
     if(id===generation)disconnect('Сервер не подтвердил отзыв. Проверьте локальный сервер.','revokeFailed',/^HTTP [0-9]{3}$/.test(e.message)?e.message:'');
   }finally{
