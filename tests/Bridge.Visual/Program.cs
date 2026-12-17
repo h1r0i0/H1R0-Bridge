@@ -1,4 +1,6 @@
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -62,6 +64,12 @@ internal static class Program
                 var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
                 using var f=File.Create(Path.Combine(output,name+".png"));enc.Save(f);
             }
+            void CheckClientMargin(string label){
+                var shell=Named<Grid>("ShellRoot");var bounds=shell.TransformToAncestor(root).TransformBounds(new Rect(0,0,shell.ActualWidth,shell.ActualHeight));
+                Check(Math.Abs(root.ActualWidth-bounds.Right-12)<=1 && Math.Abs(bounds.Left-12)<=1,"client shell horizontal margin "+label);
+                var sc=Named<ScrollViewer>("ContentScroll");var sb=sc.TransformToAncestor(shell).TransformBounds(new Rect(0,0,sc.ActualWidth,sc.ActualHeight));
+                Check(sb.Right<=shell.ActualWidth+1,"content scroll stays inside shell "+label);
+            }
             void Snapshot(string name,bool bottom=false,double scale=1){
                 if(bottom)scroll.ScrollToEnd();else scroll.ScrollToHome();
                 Pump(w);
@@ -99,7 +107,18 @@ internal static class Program
             var field=Named<TextBox>("StartText");field.ApplyTemplate();Pump(w);
             Check(field.Template.FindName("FieldShell",field) is Border {CornerRadius.TopLeft:8},"rounded theme-aware text field");
             Snapshot("desktop-dark-theme");
-            Go("NavHome");Check(Status("HomeHealthStatus")=="Канал выключен"&&Status("HealthStatus").Contains("выключен")&&!Named<Button>("StopHealthButton").IsEnabled,"overview and tools reflect default disabled channel");Snapshot("desktop-dark-top");Snapshot("desktop-dark-top-render2x",false,2);
+            CheckClientMargin("wide");
+            // PrintWindow captures this test window only, not the runner desktop.
+            // A failed or uniform capture is reported explicitly, never substituted with a render.
+            var nativeEvidence=new List<object>();
+            void NativeShot(string name){
+                Pump(w);
+                var result=TryNativeWindow(w,Path.Combine(output,name+".png"));
+                nativeEvidence.Add(new{name,result});
+                File.WriteAllText(Path.Combine(output,"desktop-native-capture.json"),System.Text.Json.JsonSerializer.Serialize(nativeEvidence));
+            }
+
+            Go("NavHome");Check(Status("HomeHealthStatus")=="Канал остановлен"&&Status("HealthStatus")=="Канал остановлен"&&!Named<Button>("StopHealthButton").IsEnabled,"overview and tools reflect default disabled channel");Snapshot("desktop-dark-top");Snapshot("desktop-dark-top-render2x",false,2);NativeShot("desktop-native-dark-wide");
             Click(Named<Button>("HomeChannelButton"));Check(Status("HomeHealthStatus").Contains("запущен"),"overview starts real local channel");Snapshot("desktop-home-channel-active");Click(Named<Button>("HomeChannelButton"));Check(Status("HomeHealthStatus").Contains("остановлен"),"overview stops real local channel");
             Go("NavTools");Snapshot("desktop-dark-tools",true);
             var scope=Named<ComboBox>("CaptureScope");scope.ApplyTemplate();Pump(w);
@@ -196,8 +215,8 @@ internal static class Program
             Snapshot("desktop-bindings",true);
             Click(Btn("Остановить всё"));Check(Status("ToolStatus").Contains("остановлена")&&Named<CheckBox>("HotkeyCheck").IsChecked!=true,"emergency stop state");
             Snapshot("desktop-stopped",true);
-            w.Width=500;w.Height=440;Pump(w);
-            Go("NavHome");Snapshot("desktop-narrow-home");
+            w.Width=500;w.Height=440;Pump(w);CheckClientMargin("500 DIP");
+            Go("NavHome");Snapshot("desktop-narrow-home");NativeShot("desktop-native-dark-narrow");
             Go("NavTheme");Snapshot("desktop-narrow-theme-top");Snapshot("desktop-narrow-theme",true);
             Go("NavTools");Snapshot("desktop-narrow-tools-top");Snapshot("desktop-narrow-tools",true);
             Go("NavHotkeys");Snapshot("desktop-narrow-bindings-top");Snapshot("desktop-narrow-bindings",true);
@@ -218,11 +237,14 @@ internal static class Program
             Go("NavTheme");
             Named<ComboBox>("MotionSelector").SelectedIndex=2;Pump(w);
             Named<ComboBox>("EffectsSelector").SelectedIndex=2;Pump(w);
-            Check(!w.DecorativeMotionEnabled&&Status("MotionStatus").Contains("отключено"),"explicit Off disables desktop decorative motion");
+            Check(!w.DecorativeMotionEnabled&&!w.ControlFeedbackEnabled&&w.ControlFeedbackDurationMs(false)==0&&Status("MotionStatus").Contains("отключено"),"explicit Off disables desktop decorative motion and feedback");
             Check(Named<System.Windows.Shapes.Ellipse>("HealthRing").Opacity==1,"Pulse intensity changes actual ring");
             Snapshot("desktop-motion-off",true);
             Named<ComboBox>("MotionSelector").SelectedIndex=1;Pump(w);
-            Check(!w.DecorativeMotionEnabled,"Reduced disables desktop decorative motion");
+            Check(!w.DecorativeMotionEnabled,"Reduced disables desktop spatial motion");
+            Check(w.ControlFeedbackEnabled==SystemParameters.ClientAreaAnimation && w.ControlFeedbackDurationMs(false)==(SystemParameters.ClientAreaAnimation?120:0),"Reduced uses bounded opacity feedback, respecting OS settings");
+            Check(!SystemParameters.ClientAreaAnimation||Status("MotionStatus").Contains("прозрачности"),"Reduced has distinct status");
+            Snapshot("desktop-motion-reduced",true);
             Named<ComboBox>("EffectsSelector").SelectedIndex=0;Pump(w);
             Check(Named<System.Windows.Shapes.Ellipse>("HealthRing").Opacity==.35,"Soft intensity changes actual ring");
             // CompositionTarget reports actual WPF render callbacks. No artificial frames.
@@ -239,11 +261,45 @@ internal static class Program
             w=new MainWindow();w.Show();Pump(w);
             Check(((TextBlock)w.FindName("StatusText")).Text.Contains("Тёмная"),"theme persisted across actual window recreation");
             Check(Named<ComboBox>("MotionSelector").SelectedIndex==1&&Named<ComboBox>("EffectsSelector").SelectedIndex==0,"motion preferences persisted across window recreation");
-            File.WriteAllLines(Path.Combine(output,"desktop-results.txt"),checks.Prepend("Real WPF visual-tree render, separate popup visual and 2x rasterization on Windows CI. Not native DPI, physical input, DWM frame capture or file/ADB dialogs."));
+            File.WriteAllLines(Path.Combine(output,"desktop-results.txt"),checks.Prepend("Real WPF visual-tree render, separate popup visual and 2x rasterization on Windows CI. Native PrintWindow attempts are separately recorded, not physical DPI, physical input, DWM performance or file/ADB dialog evidence."));
             Console.WriteLine("WPF checks passed: "+checks.Count);
             return 0;
         }catch(Exception e){Console.Error.WriteLine(e);return 1;}
         finally{w?.Close();app.Shutdown();}
+    }
+    [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left,Top,Right,Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd,out NativeRect rect);
+    [DllImport("user32.dll")] private static extern nint GetDC(nint hwnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(nint hwnd,nint dc);
+    [DllImport("user32.dll")] private static extern bool PrintWindow(nint hwnd,nint dc,uint flags);
+    [DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint dc);
+    [DllImport("gdi32.dll")] private static extern nint CreateCompatibleBitmap(nint dc,int width,int height);
+    [DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc,nint obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
+    static string TryNativeWindow(Window w,string file){
+        nint hwnd=new WindowInteropHelper(w).Handle;
+        if(hwnd==0||!GetWindowRect(hwnd,out var rect))return "NOT TESTED: no window bounds";
+        int width=rect.Right-rect.Left,height=rect.Bottom-rect.Top;
+        if(width<1||height<1||width>4096||height>4096)return "NOT TESTED: invalid bounds";
+        nint dc=0,mem=0,bmp=0,old=0;
+        try{
+            dc=GetDC(hwnd);if(dc==0)return "NOT TESTED: no device context";
+            mem=CreateCompatibleDC(dc);bmp=CreateCompatibleBitmap(dc,width,height);
+            if(mem==0||bmp==0)return "NOT TESTED: GDI allocation failed";
+            old=SelectObject(mem,bmp);if(old==0||old==(nint)(-1))return "NOT TESTED: GDI selection failed";
+            if(!PrintWindow(hwnd,mem,2))return "NOT TESTED: PrintWindow failed";
+            var src=Imaging.CreateBitmapSourceFromHBitmap(bmp,0,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
+            var image=new FormatConvertedBitmap(src,PixelFormats.Bgr32,null,0);
+            byte[] pixels=new byte[width*height*4];image.CopyPixels(pixels,width*4,0);
+            // Reject uniform blank surfaces; visual inspection is still required.
+            int first=pixels[0]|(pixels[1]<<8)|(pixels[2]<<16);int different=0;
+            for(int i=0;i<pixels.Length;i+=4)if((pixels[i]|(pixels[i+1]<<8)|(pixels[i+2]<<16))!=first)different++;
+            if(different<width*height/100)return "NOT TESTED: uniform native capture";
+            var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(image));using var output=File.Create(file);enc.Save(output);
+            return "Captured by PrintWindow on Windows CI; physical DPI and DWM timing NOT TESTED";
+        }catch(Exception e){return "NOT TESTED: "+e.GetType().Name;}
+        finally{if(mem!=0&&old!=0&&old!=(nint)(-1))SelectObject(mem,old);if(bmp!=0)DeleteObject(bmp);if(mem!=0)DeleteDC(mem);if(dc!=0)ReleaseDC(hwnd,dc);}
     }
     static void WaitUntil(Window w,Func<bool> condition,string name)
     {

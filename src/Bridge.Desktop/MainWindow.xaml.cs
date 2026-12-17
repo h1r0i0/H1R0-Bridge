@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         Closed+=(_,_)=>{SystemParameters.StaticPropertyChanged-=SystemMotionChanged;CancelDecorativeMotion();};
         LoadBindings();
         Deactivated += (_,_)=>{if(recording!=null)CancelRecord();};
-        Closed += async (_,_)=>{closing=true;operationGeneration++;StopHealthHost("Канал выключен");adbCancellation?.Cancel();raw?.Dispose();raw=null;recordTimeout?.Stop();await taskQueue.DisposeAsync();};
+        Closed += async (_,_)=>{closing=true;operationGeneration++;StopHealthHost("Канал остановлен");adbCancellation?.Cancel();raw?.Dispose();raw=null;recordTimeout?.Stop();await taskQueue.DisposeAsync();};
         bool themeLoadFailed=false;
         try { if (File.Exists(path)) { var loaded = JsonSerializer.Deserialize<ThemeSettings>(File.ReadAllText(path)); if (loaded is null || !loaded.Valid) throw new InvalidDataException(); settings = loaded; } }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { themeLoadFailed=true; }

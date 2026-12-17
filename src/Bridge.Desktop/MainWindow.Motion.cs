@@ -16,7 +16,10 @@ public partial class MainWindow
     private readonly Dictionary<Border,long> feedbackAnimations=new();
     private TranslateTransform? pageMotion;
     private FrameworkElement? pageMotionTarget;
-    public bool DecorativeMotionEnabled => settings.Motion==BridgeMotionMode.Full && SystemParameters.ClientAreaAnimation && GamingCheck?.IsChecked!=true;
+    private bool SystemMotionAllowed => SystemParameters.ClientAreaAnimation && GamingCheck?.IsChecked!=true;
+    public bool DecorativeMotionEnabled => settings.Motion==BridgeMotionMode.Full && SystemMotionAllowed;
+    public bool ControlFeedbackEnabled => settings.Motion!=BridgeMotionMode.Off && SystemMotionAllowed;
+    public int ControlFeedbackDurationMs(bool pressed) => !ControlFeedbackEnabled?0:settings.Motion==BridgeMotionMode.Reduced||pressed?AuraMotion.FastMs:AuraMotion.ControlMs;
     private void ApplyMotionPreferences()
     {
         if(MotionSelector==null||EffectsSelector==null||MotionStatus==null)return;
@@ -25,8 +28,8 @@ public partial class MainWindow
             MotionSelector.SelectedIndex=(int)settings.Motion;
             EffectsSelector.SelectedIndex=(int)settings.Intensity;
             if(HealthRing!=null)HealthRing.Opacity=settings.Intensity switch {BridgeVisualIntensity.Soft=>.35,BridgeVisualIntensity.Pulse=>1,_=>.65};
-            MotionStatus.Text=DecorativeMotionEnabled?"Короткие эффекты включены. Остановка всегда мгновенная.":"Декоративное движение отключено настройкой, системой или игровым режимом.";
-            if(!DecorativeMotionEnabled)CancelDecorativeMotion();
+            MotionStatus.Text= !SystemMotionAllowed?"Декоративное движение отключено системой или игровым режимом.":settings.Motion==BridgeMotionMode.Off?"Декоративное движение отключено настройкой.":settings.Motion==BridgeMotionMode.Reduced?"Только короткий отклик прозрачности, без перемещения.":"Короткие эффекты включены. Остановка всегда мгновенная.";
+            if(!ControlFeedbackEnabled)CancelDecorativeMotion();
         }finally{applyingMotion=false;}
     }
     private void MotionPreferenceChanged(object sender,SelectionChangedEventArgs e)
@@ -42,13 +45,13 @@ public partial class MainWindow
     }
     private void ControlMotion(object sender,RoutedEventArgs e)
     {
-        if(!DecorativeMotionEnabled||sender is not Control control||!control.IsEnabled||!control.IsVisible)return;
+        if(!ControlFeedbackEnabled||sender is not Control control||!control.IsEnabled||!control.IsVisible)return;
         if(ReferenceEquals(control,EmergencyStopButton)||ReferenceEquals(control,StopHealthButton)||ReferenceEquals(control,GamingCheck)||(ReferenceEquals(control,HomeChannelButton)&&healthHost!=null))return;
         if(control.Template?.FindName("Feedback",control) is not Border feedback)return;
         long generation=++motionGeneration;feedbackAnimations[feedback]=generation;
         double strength=settings.Intensity switch {BridgeVisualIntensity.Soft=>.06,BridgeVisualIntensity.Pulse=>.14,_=>.10};
         double target=(double)feedback.GetAnimationBaseValue(OpacityProperty);
-        var a=new DoubleAnimation(Math.Max(feedback.Opacity,strength),target,new Duration(TimeSpan.FromMilliseconds(e is MouseButtonEventArgs?AuraMotion.FastMs:AuraMotion.ControlMs))){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};
+        var a=new DoubleAnimation(Math.Max(feedback.Opacity,strength),target,new Duration(TimeSpan.FromMilliseconds(ControlFeedbackDurationMs(e is MouseButtonEventArgs)))){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};
         a.Completed+=(_,_)=>{if(feedbackAnimations.TryGetValue(feedback,out long current)&&current==generation){feedback.BeginAnimation(OpacityProperty,null);feedbackAnimations.Remove(feedback);}};
         feedback.BeginAnimation(OpacityProperty,a,HandoffBehavior.SnapshotAndReplace);
     }

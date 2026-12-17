@@ -165,6 +165,7 @@
     </Style>
     </ResourceDictionary>
   </Window.Resources>
+  <Grid x:Name="ClientRoot" Background="{DynamicResource Bg}">
   <Grid x:Name="ShellRoot" Margin="12" Background="{DynamicResource Bg}" UseLayoutRounding="True">
     <Grid.ColumnDefinitions><ColumnDefinition Width="164"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
     <Border Grid.Column="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="{DynamicResource RadiusPanel}" Padding="10">
@@ -194,7 +195,7 @@
             <Ellipse Margin="21" Stroke="{DynamicResource Highlight}" StrokeThickness="1.5"><Ellipse.Fill><RadialGradientBrush GradientOrigin="0.34,0.28"><GradientStop Color="{DynamicResource OrbHighlightColor}" Offset="0"/><GradientStop Color="{DynamicResource OrbMidColor}" Offset="0.36"/><GradientStop Color="{DynamicResource OrbEdgeColor}" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
           </Grid>
           <TextBlock Text="Интеграция не подтверждена" TextAlignment="Center" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/><TextBlock Text="Управление компьютером не включено. Доступны только локальные проверки, запуск пользователем." Foreground="{DynamicResource Muted}" TextAlignment="Center"/>
-          <Border Background="{DynamicResource Bg}" CornerRadius="{DynamicResource RadiusMedium}" Padding="12" Margin="0,16,0,0"><StackPanel><TextBlock Text="Локальный канал" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock x:Name="HomeHealthStatus" Text="Канал выключен" FontWeight="SemiBold" Margin="0,4,0,0"/><Button x:Name="HomeChannelButton" Content="Запустить локальный канал" Click="ToggleHomeChannel" Margin="0,10,0,0"/><Button Content="Открыть инструменты" Style="{StaticResource SecondaryButton}" Click="OpenTools" Margin="0,8,0,0"/></StackPanel></Border>
+          <Border Background="{DynamicResource Bg}" CornerRadius="{DynamicResource RadiusMedium}" Padding="12" Margin="0,16,0,0"><StackPanel><TextBlock Text="Локальный канал" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock x:Name="HomeHealthStatus" Text="Канал остановлен" FontWeight="SemiBold" Margin="0,4,0,0"/><Button x:Name="HomeChannelButton" Content="Запустить локальный канал" Click="ToggleHomeChannel" Margin="0,10,0,0"/><Button Content="Открыть инструменты" Style="{StaticResource SecondaryButton}" Click="OpenTools" Margin="0,8,0,0"/></StackPanel></Border>
         </StackPanel>
       </Border>
       <Border x:Name="ThemePage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="{DynamicResource RadiusPanel}" Padding="20" Margin="0,8,0,0">
@@ -236,7 +237,7 @@
               <TextBlock Text="Локальный канал" FontSize="17" FontWeight="SemiBold"/>
               <TextBlock Text="Только проверка связи между процессами. Без разрешения на управление ПК. Канал действует не более 15 минут." Foreground="{DynamicResource Muted}" Margin="0,5,0,10"/>
               <UniformGrid Columns="2"><Button x:Name="StartHealthButton" Content="Запустить канал" Click="StartHealth"/><Button x:Name="StopHealthButton" Content="Остановить канал" Style="{StaticResource SecondaryButton}" Click="StopHealth" IsEnabled="False"/></UniformGrid>
-              <TextBlock x:Name="HealthStatus" Text="Канал выключен" AutomationProperties.Name="Состояние локального канала"/>
+              <TextBlock x:Name="HealthStatus" Text="Канал остановлен" AutomationProperties.Name="Состояние локального канала"/>
               <StackPanel x:Name="EndpointActions" Visibility="Collapsed" Margin="0,10,0,0">
                 <TextBlock Text="Адрес локального канала (не разрешение на управление)" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,0,0,6"/>
                 <UniformGrid Columns="2"><Button x:Name="RevealEndpointButton" Content="Показать адрес" Style="{StaticResource SecondaryButton}" Click="RevealEndpoint"/><Button Content="Копировать адрес" Style="{StaticResource SecondaryButton}" Click="CopyEndpoint"/></UniformGrid>
@@ -258,4 +259,5 @@
     </StackPanel>
   </ScrollViewer>
   </Grid>
+</Grid>
 </Window>
