@@ -81,9 +81,7 @@ public partial class MainWindow : Window
     {
         var now = DateTime.Now; bool dark = settings.IsDark(now.Hour * 60 + now.Minute, SystemDark());
         if (appliedDark != dark) {
-            string[] keys = ["Bg", "Surface", "Fg", "Muted", "Accent", "AccentText", "Outline", "ErrorFg"];
-            string[] values = dark ? ["#10111C", "#212230", "#F6F4FC", "#BDB9CE", "#C5ADFF", "#20143A", "#655C7D", "#FFB4BA"] : ["#EEF0F7", "#FFFFFF", "#232136", "#55536B", "#6546AA", "#FFFFFF", "#A49DB5", "#A42C49"];
-            for (int i = 0; i < keys.Length; i++) Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(values[i]));
+            Resources.MergedDictionaries[0]=new ResourceDictionary { Source=new Uri(dark?"/Bridge.Desktop;component/Tokens.xaml":"/Bridge.Desktop;component/Tokens.Light.xaml",UriKind.Relative) };
             appliedDark = dark;
         }
         ModeDark.IsChecked=settings.Mode==BridgeThemeMode.Dark;
@@ -106,7 +104,7 @@ public partial class MainWindow : Window
         bool valid=TimeOnly.TryParseExact(StartText.Text,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out var a)
             && TimeOnly.TryParseExact(EndText.Text,"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out var b) && a!=b;
         SaveScheduleButton.IsEnabled=valid;
-        foreach(var field in new[]{StartText,EndText})field.SetResourceReference(Control.BorderBrushProperty,valid?"Outline":"ErrorFg");
+        foreach(var field in new[]{StartText,EndText})field.SetResourceReference(Control.BorderBrushProperty,valid?"ControlBorder":"ErrorFg");
         MessageText.SetResourceReference(TextBlock.ForegroundProperty,valid?"Muted":"ErrorFg");
         MessageText.Text=valid?"":"Введите разные значения времени в формате ЧЧ:ММ.";
     }
@@ -315,7 +313,7 @@ public partial class MainWindow : Window
             var caps=new WrapPanel();
             foreach(var key in keys){
                 var cap=new Border{CornerRadius=new CornerRadius(6),BorderThickness=new Thickness(1),Padding=new Thickness(7,4,7,4),Margin=new Thickness(0,0,5,5)};
-                cap.SetResourceReference(Border.BackgroundProperty,"Bg");cap.SetResourceReference(Border.BorderBrushProperty,"Outline");
+                cap.SetResourceReference(Border.BackgroundProperty,"Bg");cap.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");
                 var value=new TextBlock{Text=KeyLabel(key),FontSize=12,FontWeight=FontWeights.Medium,TextWrapping=TextWrapping.NoWrap};
                 value.SetResourceReference(TextBlock.ForegroundProperty,"Fg");
                 cap.Child=value;caps.Children.Add(cap);
