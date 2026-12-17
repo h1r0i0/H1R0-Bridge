@@ -67,8 +67,8 @@ class Probe:
             return err(rid, -32602, "Unknown tool")
         return reply(rid, {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}], "isError": False})
 
-def main():
-    probe = Probe()
+def main(probe=None):
+    probe = probe if probe is not None else Probe()
     # Bounded reads avoid allocating an arbitrary-sized line before rejecting it.
     stream = sys.stdin.buffer
     limit = 65536
