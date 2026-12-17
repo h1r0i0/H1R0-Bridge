@@ -3,3 +3,5 @@ This marker opts in to publication of visual CI evidence from the trusted develo
 Initial setup: 2026-12-17. This export may be superseded by a later explicitly requested review packet.
 
 Requested revision: 006. Publish only verified synthetic CI evidence from the final development checkout; use its actual commit from the manifest, not an earlier PR. Prompt: docs/CLAUDE_VISUAL_REVIEW_006.md.
+
+Requested revision: 007. Publish only verified synthetic CI evidence from the exact trusted development checkout, including the updated client margin, native capture attempts and distinct reduced motion evidence. Use actual commit and run from manifest. Prompt: docs/CLAUDE_VISUAL_REVIEW_007.md.
