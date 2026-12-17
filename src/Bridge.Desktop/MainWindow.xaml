@@ -29,7 +29,7 @@
       <Setter Property="ContentTemplate"><Setter.Value><DataTemplate>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <Rectangle Width="10" Height="10" Stroke="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" RadiusX="2" RadiusY="2" VerticalAlignment="Center"/>
-          <TextBlock Grid.Column="1" Text="{Binding}" Foreground="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}" TextWrapping="Wrap" TextAlignment="Center"/>
+          <TextBlock Grid.Column="1" Text="{Binding}" Foreground="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}" TextWrapping="NoWrap" TextAlignment="Center"/>
         </Grid>
       </DataTemplate></Setter.Value></Setter>
     </Style>
@@ -60,7 +60,7 @@
           <Border x:Name="CheckSurface" Width="20" Height="20" CornerRadius="{DynamicResource RadiusCheck}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" Background="{DynamicResource Bg}" VerticalAlignment="Top" Margin="0,3,9,0">
             <Grid><Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="{DynamicResource RadiusSmall}" IsHitTestVisible="False"/><Path x:Name="CheckMark" Data="M 3,9 L 7,13 L 15,5" Stroke="{DynamicResource AccentText}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/></Grid>
           </Border>
-          <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+          <TextBlock x:Name="CheckLabel" Grid.Column="1" VerticalAlignment="Center" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap"/>
         </Grid>
         <ControlTemplate.Triggers>
           <Trigger Property="IsChecked" Value="True"><Setter TargetName="CheckSurface" Property="Background" Value="{DynamicResource Accent}"/><Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/></Trigger>
@@ -127,12 +127,12 @@
       <EventSetter Event="MouseEnter" Handler="ControlMotion"/><EventSetter Event="PreviewMouseDown" Handler="ControlMotion"/><EventSetter Event="GotKeyboardFocus" Handler="ControlMotion"/>
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Background" Value="Transparent"/>
       <Setter Property="Margin" Value="0,0,0,6"/><Setter Property="Padding" Value="12,10"/><Setter Property="MinHeight" Value="40"/>
-      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="FontSize" Value="13"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
         <Border x:Name="NavSurface" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource RadiusButton}" BorderBrush="Transparent" BorderThickness="1" SnapsToDevicePixels="True">
           <Grid><Grid><Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="{DynamicResource RadiusSmall}" IsHitTestVisible="False"/></Grid><Grid Margin="9,8"><Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Path x:Name="NavIcon" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Left"/>
-            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            <TextBlock x:Name="NavLabel" Grid.Column="1" VerticalAlignment="Center" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap"/>
           </Grid></Grid>
         </Border>
         <ControlTemplate.Triggers>
@@ -166,7 +166,7 @@
     </ResourceDictionary>
   </Window.Resources>
   <Grid x:Name="ShellRoot" Margin="12" Background="{DynamicResource Bg}" UseLayoutRounding="True">
-    <Grid.ColumnDefinitions><ColumnDefinition Width="146"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="164"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
     <Border Grid.Column="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="{DynamicResource RadiusPanel}" Padding="10">
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Bottom">
@@ -178,7 +178,7 @@
           <TextBlock Text="BRIDGE" FontSize="11" Foreground="{DynamicResource Muted}" Margin="4,0,0,18"/>
           <RadioButton x:Name="NavHome" Content="Обзор" Tag="home" GroupName="BridgePages" Style="{StaticResource NavigationRadio}" Click="NavigatePage"/>
           <RadioButton x:Name="NavTools" Content="Инструменты" Tag="tools" GroupName="BridgePages" Style="{StaticResource NavigationRadio}" Click="NavigatePage"/>
-          <RadioButton x:Name="NavHotkeys" Content="Горячие клавиши" Tag="hotkeys" GroupName="BridgePages" Style="{StaticResource NavigationRadio}" Click="NavigatePage" FontSize="11"/>
+          <RadioButton x:Name="NavHotkeys" Content="Горячие клавиши" Tag="hotkeys" GroupName="BridgePages" Style="{StaticResource NavigationRadio}" Click="NavigatePage"/>
           <RadioButton x:Name="NavTheme" Content="Оформление" Tag="theme" GroupName="BridgePages" Style="{StaticResource NavigationRadio}" Click="NavigatePage"/>
         </StackPanel>
       </DockPanel>
@@ -251,7 +251,7 @@
         <StackPanel><TextBlock Text="Горячие клавиши" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <CheckBox x:Name="HotkeyCheck" Content="Разрешить наблюдение физических сочетаний" Foreground="{DynamicResource Fg}" Checked="HotkeysChanged" Unchecked="HotkeysChanged" Margin="0,0,0,8"/>
           <TextBlock Text="Без перехвата обычных кликов. Запись сочетания только в активном окне; в игровом режиме отключается. Пароли и текст не записываются." Foreground="{DynamicResource Muted}"/>
-          <UniformGrid Columns="2" Margin="0,12,0,0"><Button Content="Вызов окна" Tag="show" Click="RecordBinding"/><Button Content="Диагностика" Tag="diagnostics" Click="RecordBinding"/><Button Content="Аварийная остановка" Tag="stop" Click="RecordBinding"/><Button Content="Отмена записи" Style="{StaticResource SecondaryButton}" Click="CancelBinding"/><Button Content="Сбросить сочетания" Style="{StaticResource SecondaryButton}" Click="ResetBindings"/></UniformGrid>
+          <UniformGrid Columns="2" Margin="0,12,0,0"><Button Content="Вызов окна" Tag="show" Click="RecordBinding"/><Button Content="Диагностика" Tag="diagnostics" Click="RecordBinding"/></UniformGrid><Button x:Name="RecordStopButton" Content="Записать: аварийная остановка" Tag="stop" Style="{StaticResource SecondaryButton}" Click="RecordBinding"/><UniformGrid Columns="2"><Button Content="Отмена записи" Style="{StaticResource SecondaryButton}" Click="CancelBinding"/><Button Content="Сбросить сочетания" Style="{StaticResource SecondaryButton}" Click="ResetBindings"/></UniformGrid>
           <StackPanel x:Name="BindingRows" Margin="0,8,0,4"/><TextBlock x:Name="HotkeyStatus" Text="Наблюдение выключено." Margin="0,8,0,0"/>
         </StackPanel>
       </Border>

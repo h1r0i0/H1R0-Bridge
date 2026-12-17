@@ -205,6 +205,16 @@ internal static class Program
             var bar=Desc<System.Windows.Controls.Primitives.ScrollBar>(scroll).FirstOrDefault(b=>b.IsVisible);
             Check(bar!=null&&bar.Template.FindName("PART_Track",bar)!=null,"actual themed vertical scroll track");
             Check(Named<RadioButton>("NavHotkeys").IsVisible&&Btn("Остановить всё").IsVisible,"persistent stop and navigation at minimum size");
+            var hotkey=Named<CheckBox>("HotkeyCheck");
+            var hotkeyLabel=hotkey.Template.FindName("CheckLabel",hotkey) as TextBlock;
+            Check(hotkeyLabel is {TextWrapping:TextWrapping.Wrap} && hotkeyLabel.Text==hotkey.Content.ToString(),"narrow checkbox renders entire label with wrapping");
+            foreach(var name in new[]{"NavHome","NavTools","NavHotkeys","NavTheme"}){
+                var nav=Named<RadioButton>(name);var label=nav.Template.FindName("NavLabel",nav) as TextBlock;
+                Check(nav.FontSize==13 && label is {TextWrapping:TextWrapping.Wrap} && label.Text==nav.Content.ToString(),"uniform navigation label "+name);
+            }
+            var stopRecord=Named<Button>("RecordStopButton");
+            Check(stopRecord.Content.ToString()!.StartsWith("Записать:") && !Equals(stopRecord.Background,Btn("Остановить всё").Background),"record stop is not emergency action");
+            Go("NavTheme");Mode("ModeLight");Go("NavHotkeys");Snapshot("desktop-light-narrow-bindings-top");Snapshot("desktop-light-narrow-bindings",true);Go("NavTheme");Mode("ModeDark");
             Go("NavTheme");
             Named<ComboBox>("MotionSelector").SelectedIndex=2;Pump(w);
             Named<ComboBox>("EffectsSelector").SelectedIndex=2;Pump(w);
