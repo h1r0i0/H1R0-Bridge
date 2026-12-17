@@ -256,6 +256,28 @@ internal static class Program
             finally{CompositionTarget.Rendering-=handler;}
             var intervals=frameTimes.Zip(frameTimes.Skip(1),(a,b)=>b-a).ToArray();
             File.WriteAllText(Path.Combine(output,"desktop-render-trace.json"),System.Text.Json.JsonSerializer.Serialize(new{scope="WPF CI CompositionTarget.Rendering callbacks, not physical DWM or performance acceptance",samples_ms=intervals,system_motion=w.DecorativeMotionEnabled}));
+            // Sample actual animated WPF properties against a monotonic clock.
+            // These are CI callbacks, not physical display frame presentation.
+            var motionModes=new List<object>();
+            foreach(int mode in new[]{0,1,2}){
+                Go("NavTheme");Named<ComboBox>("MotionSelector").SelectedIndex=mode;Pump(w);
+                var nav=Named<RadioButton>("NavHome");
+                var samples=new List<object>();var timer=System.Diagnostics.Stopwatch.StartNew();
+                void Sample(){
+                    var transform=Named<Border>("HomePage").RenderTransform.Value;
+                    var feedback=nav.Template.FindName("Feedback",nav) as Border;
+                    samples.Add(new{ms=timer.Elapsed.TotalMilliseconds,offsetY=transform.OffsetY,opacity=feedback?.Opacity});
+                }
+                Sample();
+                // Real WPF routed input event, synthetic CI source; not hardware input.
+                nav.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount){RoutedEvent=System.Windows.Input.Mouse.MouseEnterEvent});
+                Go("NavHome");Sample();
+                while(timer.ElapsedMilliseconds<250){System.Threading.Thread.Sleep(12);Pump(w);Sample();}
+                motionModes.Add(new{mode,systemMotion=SystemParameters.ClientAreaAnimation,samples});
+                if(mode!=0||!SystemParameters.ClientAreaAnimation)Check(Named<Border>("HomePage").RenderTransform.Value.OffsetY==0,"no spatial page motion in mode "+mode);
+                Check(samples.Count>=3,"actual WPF timed samples mode "+mode);
+            }
+            File.WriteAllText(Path.Combine(output,"desktop-motion-modes-trace.json"),System.Text.Json.JsonSerializer.Serialize(new{scope="Timed actual WPF property samples with synthetic routed input; not DWM or physical FPS",modes=motionModes}));
             Go("NavTheme");Named<ComboBox>("MotionSelector").SelectedIndex=1;Pump(w);
             w.Close();w=null;
             w=new MainWindow();w.Show();Pump(w);
