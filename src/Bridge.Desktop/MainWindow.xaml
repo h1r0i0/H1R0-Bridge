@@ -11,8 +11,8 @@
       <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="2"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Border x:Name="Shell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" SnapsToDevicePixels="True">
-          <Grid><Border x:Name="Feedback" CornerRadius="8" Background="{DynamicResource FeedbackBrush}" Opacity="0" IsHitTestVisible="False"/>
+        <Border x:Name="Shell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource RadiusButton}" SnapsToDevicePixels="True">
+          <Grid><Border x:Name="Feedback" CornerRadius="{DynamicResource RadiusSmall}" Background="{DynamicResource FeedbackBrush}" Opacity="0" IsHitTestVisible="False"/>
             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"><ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="TextAlignment" Value="Center"/></Style></ContentPresenter.Resources></ContentPresenter>
           </Grid>
         </Border>
@@ -35,14 +35,14 @@
     </Style>
     <Style TargetType="ToolTip">
       <Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/><Setter Property="Padding" Value="12,8"/><Setter Property="MaxWidth" Value="320"/>
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border></ControlTemplate></Setter.Value></Setter>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border></ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Background" Value="{DynamicResource Bg}"/><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/>
     </Style>
     <Style TargetType="TextBox"><Setter Property="Background" Value="{DynamicResource Bg}"/><Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="CaretBrush" Value="{DynamicResource Fg}"/><Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/><Setter Property="Padding" Value="8,6"/><Setter Property="MinHeight" Value="36"/><Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
-        <Border x:Name="FieldShell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+        <Border x:Name="FieldShell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
           <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
         </Border>
         <ControlTemplate.Triggers>
@@ -57,8 +57,8 @@
       <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="MinHeight" Value="28"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
         <Grid Background="Transparent"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Border x:Name="CheckSurface" Width="20" Height="20" CornerRadius="5" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" Background="{DynamicResource Bg}" VerticalAlignment="Top" Margin="0,3,9,0">
-            <Grid><Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="8" IsHitTestVisible="False"/><Path x:Name="CheckMark" Data="M 3,9 L 7,13 L 15,5" Stroke="{DynamicResource AccentText}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/></Grid>
+          <Border x:Name="CheckSurface" Width="20" Height="20" CornerRadius="{DynamicResource RadiusCheck}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" Background="{DynamicResource Bg}" VerticalAlignment="Top" Margin="0,3,9,0">
+            <Grid><Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="{DynamicResource RadiusSmall}" IsHitTestVisible="False"/><Path x:Name="CheckMark" Data="M 3,9 L 7,13 L 15,5" Stroke="{DynamicResource AccentText}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/></Grid>
           </Border>
           <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True"/>
         </Grid>
@@ -73,10 +73,10 @@
     <Style x:Key="PageScrollBar" TargetType="ScrollBar">
       <Setter Property="Width" Value="10"/><Setter Property="Background" Value="{DynamicResource Bg}"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
-        <Border Background="{TemplateBinding Background}" CornerRadius="5" Padding="1">
+        <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource RadiusCheck}" Padding="1">
           <Track x:Name="PART_Track" IsDirectionReversed="True" Focusable="False">
             <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False" Opacity="0"/></Track.DecreaseRepeatButton>
-            <Track.Thumb><Thumb MinHeight="24" Focusable="False"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="{DynamicResource ControlBorder}" CornerRadius="4"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+            <Track.Thumb><Thumb MinHeight="24" Focusable="False"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="{DynamicResource ControlBorder}" CornerRadius="{DynamicResource RadiusScroll}"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
             <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False" Opacity="0"/></Track.IncreaseRepeatButton>
           </Track>
         </Border>
@@ -86,7 +86,7 @@
       <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Padding" Value="9,7"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
-        <Border x:Name="OptionSurface" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}" Margin="2">
+        <Border x:Name="OptionSurface" Background="Transparent" CornerRadius="{DynamicResource RadiusKeycap}" Padding="{TemplateBinding Padding}" Margin="2">
           <ContentPresenter/>
         </Border>
         <ControlTemplate.Triggers>
@@ -103,16 +103,16 @@
         <Grid>
           <ToggleButton x:Name="DropToggle" Focusable="False" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" ClickMode="Press">
             <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
-              <Border x:Name="SelectSurface" Background="{Binding Background,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderBrush="{Binding BorderBrush,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderThickness="1" CornerRadius="8">
+              <Border x:Name="SelectSurface" Background="{Binding Background,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderBrush="{Binding BorderBrush,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderThickness="1" CornerRadius="{DynamicResource RadiusSmall}">
                 <Path Data="M 1,1 L 5,5 L 9,1" Stroke="{DynamicResource Fg}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
               </Border>
             </ControlTemplate></ToggleButton.Template>
           </ToggleButton>
-          <Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="8" IsHitTestVisible="False"/>
+          <Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="{DynamicResource RadiusSmall}" IsHitTestVisible="False"/>
           <ContentPresenter x:Name="SelectedContent" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" Margin="10,7,30,7" VerticalAlignment="Center" IsHitTestVisible="False"/>
-          <Border x:Name="FocusRing" BorderBrush="{DynamicResource Fg}" BorderThickness="2" CornerRadius="8" Visibility="Collapsed" IsHitTestVisible="False"/>
+          <Border x:Name="FocusRing" BorderBrush="{DynamicResource Fg}" BorderThickness="2" CornerRadius="{DynamicResource RadiusSmall}" Visibility="Collapsed" IsHitTestVisible="False"/>
           <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False" PopupAnimation="None">
-            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="9" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" Padding="3">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="{DynamicResource RadiusPopup}" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" Padding="3">
               <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
             </Border>
           </Popup>
@@ -129,8 +129,8 @@
       <Setter Property="Margin" Value="0,0,0,6"/><Setter Property="Padding" Value="12,10"/><Setter Property="MinHeight" Value="40"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-        <Border x:Name="NavSurface" Background="{TemplateBinding Background}" CornerRadius="10" BorderBrush="Transparent" BorderThickness="1" SnapsToDevicePixels="True">
-          <Grid><Grid><Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="8" IsHitTestVisible="False"/></Grid><Grid Margin="9,8"><Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border x:Name="NavSurface" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource RadiusButton}" BorderBrush="Transparent" BorderThickness="1" SnapsToDevicePixels="True">
+          <Grid><Grid><Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="{DynamicResource RadiusSmall}" IsHitTestVisible="False"/></Grid><Grid Margin="9,8"><Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Path x:Name="NavIcon" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Left"/>
             <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True"/>
           </Grid></Grid>
@@ -150,8 +150,8 @@
       <EventSetter Event="MouseEnter" Handler="ControlMotion"/><EventSetter Event="PreviewMouseDown" Handler="ControlMotion"/><EventSetter Event="GotKeyboardFocus" Handler="ControlMotion"/>
       <Setter Property="Foreground" Value="{DynamicResource Fg}"/><Setter Property="Margin" Value="3"/><Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="8,7"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-        <Border x:Name="SegmentSurface" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="10" SnapsToDevicePixels="True">
-          <Grid><Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="8" IsHitTestVisible="False"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+        <Border x:Name="SegmentSurface" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="{DynamicResource RadiusButton}" SnapsToDevicePixels="True">
+          <Grid><Border x:Name="Feedback" Background="{DynamicResource FeedbackBrush}" Opacity="0" CornerRadius="{DynamicResource RadiusSmall}" IsHitTestVisible="False"/><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
             <TextBlock x:Name="SelectedMark" Text="✓" Foreground="{TemplateBinding Foreground}" Visibility="Collapsed" Margin="0,0,5,0"/>
             <ContentPresenter RecognizesAccessKey="True"/>
           </StackPanel></Grid>
@@ -167,7 +167,7 @@
   </Window.Resources>
   <Grid x:Name="ShellRoot" Margin="12" Background="{DynamicResource Bg}" UseLayoutRounding="True">
     <Grid.ColumnDefinitions><ColumnDefinition Width="146"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <Border Grid.Column="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="16" Padding="10">
+    <Border Grid.Column="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="{DynamicResource RadiusPanel}" Padding="10">
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Bottom">
           <TextBlock Text="Локальный режим" FontSize="12" Foreground="{DynamicResource Muted}" Margin="4,0,0,8"/>
@@ -187,17 +187,17 @@
     <StackPanel Margin="12,8,12,16">
       <WrapPanel><TextBlock Text="H1R0 Bridge" FontSize="25" FontWeight="SemiBold" Margin="0,0,14,8" VerticalAlignment="Center"/><Button Content="Переключить тему" Style="{StaticResource SecondaryButton}" Click="ToggleTheme" AutomationProperties.Name="Переключить светлую и тёмную темы"/></WrapPanel>
       <TextBlock Text="AURA NEXUS  /  DEVELOPMENT  •  локальная версия для проверки" Foreground="{DynamicResource Muted}" Margin="0,4,0,20"/>
-      <Border x:Name="HomePage" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="20" Padding="20">
+      <Border x:Name="HomePage" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="{DynamicResource RadiusLarge}" Padding="20">
         <StackPanel HorizontalAlignment="Stretch">
           <Grid x:Name="HomeOrb" Width="112" Height="112" HorizontalAlignment="Center" RenderTransformOrigin=".5,.5"><Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
             <Ellipse Stroke="{DynamicResource Outline}" StrokeThickness="1"/><Ellipse Margin="6" Stroke="{DynamicResource Outline}" StrokeThickness="1" Opacity=".45"/><Ellipse x:Name="HealthRing" Margin="14" Stroke="{DynamicResource Accent}" StrokeThickness="1" Opacity="0.6"/>
             <Ellipse Margin="21" Stroke="{DynamicResource Highlight}" StrokeThickness="1.5"><Ellipse.Fill><RadialGradientBrush GradientOrigin="0.34,0.28"><GradientStop Color="{DynamicResource OrbHighlightColor}" Offset="0"/><GradientStop Color="{DynamicResource OrbMidColor}" Offset="0.36"/><GradientStop Color="{DynamicResource OrbEdgeColor}" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
           </Grid>
           <TextBlock Text="Интеграция не подтверждена" TextAlignment="Center" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/><TextBlock Text="Управление компьютером не включено. Доступны только локальные проверки, запуск пользователем." Foreground="{DynamicResource Muted}" TextAlignment="Center"/>
-          <Border Background="{DynamicResource Bg}" CornerRadius="12" Padding="12" Margin="0,16,0,0"><StackPanel><TextBlock Text="Локальный канал" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock x:Name="HomeHealthStatus" Text="Канал выключен" FontWeight="SemiBold" Margin="0,4,0,0"/><Button x:Name="HomeChannelButton" Content="Запустить локальный канал" Click="ToggleHomeChannel" Margin="0,10,0,0"/><Button Content="Открыть инструменты" Style="{StaticResource SecondaryButton}" Click="OpenTools" Margin="0,8,0,0"/></StackPanel></Border>
+          <Border Background="{DynamicResource Bg}" CornerRadius="{DynamicResource RadiusMedium}" Padding="12" Margin="0,16,0,0"><StackPanel><TextBlock Text="Локальный канал" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock x:Name="HomeHealthStatus" Text="Канал выключен" FontWeight="SemiBold" Margin="0,4,0,0"/><Button x:Name="HomeChannelButton" Content="Запустить локальный канал" Click="ToggleHomeChannel" Margin="0,10,0,0"/><Button Content="Открыть инструменты" Style="{StaticResource SecondaryButton}" Click="OpenTools" Margin="0,8,0,0"/></StackPanel></Border>
         </StackPanel>
       </Border>
-      <Border x:Name="ThemePage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
+      <Border x:Name="ThemePage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="{DynamicResource RadiusPanel}" Padding="20" Margin="0,8,0,0">
         <StackPanel><TextBlock Text="Оформление" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/><UniformGrid Columns="2" Margin="-3,0,-3,8"><RadioButton x:Name="ModeDark" Content="Тёмная" Tag="Dark" GroupName="ThemeModes" Style="{StaticResource ThemeSegment}" Click="SetMode"/><RadioButton x:Name="ModeLight" Content="Светлая" Tag="Light" GroupName="ThemeModes" Style="{StaticResource ThemeSegment}" Click="SetMode"/><RadioButton x:Name="ModeSchedule" Content="По времени" Tag="Schedule" GroupName="ThemeModes" Style="{StaticResource ThemeSegment}" Click="SetMode"/><RadioButton x:Name="ModeSystem" Content="Системная" Tag="System" GroupName="ThemeModes" Style="{StaticResource ThemeSegment}" Click="SetMode"/></UniformGrid>
           <TextBlock x:Name="StatusText" Margin="0,4,0,12"/>
           <TextBlock Text="Расписание светлой темы" FontWeight="SemiBold" Margin="0,8,0,8"/>
@@ -216,14 +216,14 @@
           </StackPanel></Border>
         </StackPanel>
       </Border>
-      <Border x:Name="ToolsPage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
+      <Border x:Name="ToolsPage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="{DynamicResource RadiusPanel}" Padding="20" Margin="0,8,0,0">
         <StackPanel><TextBlock Text="Локальные инструменты" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <CheckBox x:Name="GamingCheck" Content="Игровой режим — запрет захвата" Checked="GamingChanged" Unchecked="GamingChanged" Foreground="{DynamicResource Fg}" Margin="0,0,0,12"/>
           <WrapPanel Margin="0,0,0,8"><TextBlock Text="Область снимка:" VerticalAlignment="Center" Margin="0,0,8,0"/><ComboBox x:Name="CaptureScope" SelectedIndex="0" MinWidth="190" AutomationProperties.Name="Область снимка"><ComboBoxItem Content="Основной монитор"/><ComboBoxItem Content="Все мониторы"/></ComboBox></WrapPanel>
           <UniformGrid Columns="2"><Button Content="Диагностика" Click="LocalDiagnostics"/><Button ToolTipService.InitialShowDelay="400" x:Name="CaptureButton" Content="Сохранить скриншот" Click="CaptureScreen" ToolTipService.ShowOnDisabled="True" ><Button.ToolTip><ToolTip x:Name="CaptureTip"><TextBlock x:Name="CaptureTipText" Text="Локальный снимок с вашим подтверждением"/></ToolTip></Button.ToolTip></Button><Button Content="Сведения о файле" Style="{StaticResource SecondaryButton}" Click="InspectFile"/><Button x:Name="AdbButton" Content="Устройства ADB" Style="{StaticResource SecondaryButton}" Click="ListAdb"/></UniformGrid>
           <TextBlock x:Name="ToolStatus" Text="Ожидание локального действия" Margin="0,8,0,0"/>
-          <StackPanel x:Name="BusyIndicator" Visibility="Collapsed" Margin="0,8,0,0"><TextBlock Text="Выполняется локальная операция" Foreground="{DynamicResource Muted}" FontSize="12"/><Border Background="{DynamicResource Accent}" Height="3" Width="48" HorizontalAlignment="Left" CornerRadius="2" Margin="0,6,0,0"/></StackPanel>
-          <Border x:Name="DiagnosticCard" Visibility="Collapsed" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,12,0,0">
+          <StackPanel x:Name="BusyIndicator" Visibility="Collapsed" Margin="0,8,0,0"><TextBlock Text="Выполняется локальная операция" Foreground="{DynamicResource Muted}" FontSize="12"/><Border Background="{DynamicResource Accent}" Height="3" Width="48" HorizontalAlignment="Left" CornerRadius="{DynamicResource RadiusMicro}" Margin="0,6,0,0"/></StackPanel>
+          <Border x:Name="DiagnosticCard" Visibility="Collapsed" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1" CornerRadius="{DynamicResource RadiusMedium}" Padding="12" Margin="0,12,0,0">
             <StackPanel>
               <TextBlock Text="Результат диагностики" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
               <TextBlock Text="Операционная система" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock x:Name="DiagnosticOs" FontWeight="SemiBold" Margin="0,3,0,10"/>
@@ -247,7 +247,7 @@
           </Border>
         </StackPanel>
       </Border>
-      <Border x:Name="HotkeysPage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
+      <Border x:Name="HotkeysPage" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="{DynamicResource RadiusPanel}" Padding="20" Margin="0,8,0,0">
         <StackPanel><TextBlock Text="Горячие клавиши" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
           <CheckBox x:Name="HotkeyCheck" Content="Разрешить наблюдение физических сочетаний" Foreground="{DynamicResource Fg}" Checked="HotkeysChanged" Unchecked="HotkeysChanged" Margin="0,0,0,8"/>
           <TextBlock Text="Без перехвата обычных кликов. Запись сочетания только в активном окне; в игровом режиме отключается. Пароли и текст не записываются." Foreground="{DynamicResource Muted}"/>
