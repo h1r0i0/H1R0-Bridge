@@ -66,6 +66,8 @@ public partial class MainWindow : Window
         Apply(); timer.Tick += (_, _) => Apply(); timer.Start(); Closed += (_, _) => timer.Stop();
     }
     private void OpenTools(object sender,RoutedEventArgs e)=>SelectPage("tools");
+    private void ToggleHomeChannel(object sender,RoutedEventArgs e){if(healthHost!=null)StopHealthHost("Канал остановлен");else StartHealth(sender,e);}
+    private void UpdateHomeChannel(){if(HomeChannelButton==null)return;HomeChannelButton.Content=healthHost==null?"Запустить локальный канал":"Остановить локальный канал";HomeChannelButton.IsEnabled=!closing&&GamingCheck?.IsChecked!=true;}
     private void NavigatePage(object sender,RoutedEventArgs e)
     {
         if(sender is RadioButton {Tag:string page})SelectPage(page);
@@ -122,7 +124,7 @@ public partial class MainWindow : Window
         if (!TimeOnly.TryParseExact(StartText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) || !TimeOnly.TryParseExact(EndText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || start == end) { MessageText.Text = "Введите разные значения времени в формате ЧЧ:ММ."; return; }
         Persist(settings with {Mode=BridgeThemeMode.Schedule,Start=start.Hour*60+start.Minute,End=end.Hour*60+end.Minute});
     }
-    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); ClearDiagnosticCard(); SetBusy(false); CancelDecorativeMotion(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true){StopHealthHost("Канал остановлен в игровом режиме");adbCancellation?.Cancel();} if(StartHealthButton!=null)StartHealthButton.IsEnabled=GamingCheck.IsChecked!=true&&healthHost==null; if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(CaptureButton!=null){CaptureButton.IsEnabled=GamingCheck.IsChecked!=true;CaptureButton.ToolTip=GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме.":"Локальный снимок с вашим подтверждением";} if(CaptureScope!=null)CaptureScope.IsEnabled=GamingCheck.IsChecked!=true; if(ToolStatus != null) ToolStatus.Text = GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме. Разрешения отозваны.":"Разрешения отозваны при смене игрового режима."; }
+    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); ClearDiagnosticCard(); SetBusy(false); CancelDecorativeMotion(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true){StopHealthHost("Канал остановлен в игровом режиме");adbCancellation?.Cancel();} if(StartHealthButton!=null)StartHealthButton.IsEnabled=GamingCheck.IsChecked!=true&&healthHost==null; if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(CaptureButton!=null){CaptureButton.IsEnabled=GamingCheck.IsChecked!=true;if(CaptureTipText!=null)CaptureTipText.Text=GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме.":"Локальный снимок с вашим подтверждением";} if(CaptureScope!=null)CaptureScope.IsEnabled=GamingCheck.IsChecked!=true; UpdateHomeChannel(); ApplyMotionPreferences(); if(ToolStatus != null) ToolStatus.Text = GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме. Разрешения отозваны.":"Разрешения отозваны при смене игрового режима."; }
     private void StopLocal(object sender, RoutedEventArgs e)
     {
         operationGeneration++; taskQueue.CancelAll(); ClearDiagnosticCard(); SetBusy(false); CancelDecorativeMotion(); StopHealthHost("Канал остановлен"); adbCancellation?.Cancel();
@@ -139,7 +141,7 @@ public partial class MainWindow : Window
         healthHost=host;
         HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;EndpointActions.Visibility=Visibility.Visible;RevealEndpointButton.Content="Показать адрес";EndpointFeedback.Text="";
         HealthStatus.Text="Локальный канал запущен. Только проверка связи.";
-        HomeHealthStatus.Text=HealthStatus.Text; SetHealthVisual(true);
+        HomeHealthStatus.Text=HealthStatus.Text; UpdateHomeChannel(); SetHealthVisual(true);
         StartHealthButton.IsEnabled=false;StopHealthButton.IsEnabled=true;
         _=ObserveHealthAsync(host);
     }
@@ -162,7 +164,7 @@ public partial class MainWindow : Window
         var host=healthHost;healthHost=null;
         if(host!=null)_=host.StopAsync(); // observer also awaits and handles the same stop task
         if(HealthStatus==null)return;
-        HealthStatus.Text=status;HomeHealthStatus.Text=status;SetHealthVisual(false);HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;EndpointActions.Visibility=Visibility.Collapsed;EndpointFeedback.Text="";RevealEndpointButton.Content="Показать адрес";
+        HealthStatus.Text=status;HomeHealthStatus.Text=status;UpdateHomeChannel();SetHealthVisual(false);HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;EndpointActions.Visibility=Visibility.Collapsed;EndpointFeedback.Text="";RevealEndpointButton.Content="Показать адрес";
         StartHealthButton.IsEnabled=!closing&&GamingCheck.IsChecked!=true;
         StopHealthButton.IsEnabled=false;
     }
