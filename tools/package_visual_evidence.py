@@ -38,7 +38,8 @@ def build(root, out, commit, run):
     doc.setFont("Helvetica",10)
     lines=[f"Source commit: {commit}",f"GitHub Actions run: {run}",f"Frames: {len(frames)}",
            "Real WPF visual-tree renders and live Chromium screenshots.",
-           "Not physical Windows/iPhone, native input, motion or final acceptance.",
+           "Native PrintWindow captures, if present, are separately labelled CI evidence.",
+           "Not physical device, native input, DWM timing or final acceptance."
            "The ZIP also contains original PNGs, test logs and a hash manifest.",
            "Each subsequent page contains a single source image."]
     for i,line in enumerate(lines):doc.drawString(36,724-i*22,line)
