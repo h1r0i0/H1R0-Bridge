@@ -27,6 +27,14 @@ jobs:
       - run: dotnet build src/Bridge.HealthCheck/Bridge.HealthCheck.csproj -c Release
       - run: dotnet run --project src/Bridge.Core.Tests/Bridge.Core.Tests.csproj -c Release -- src/Bridge.HealthCheck/bin/Release/net10.0/Bridge.HealthCheck.dll
       - run: python -m unittest discover -s tests -v
+      - run: dotnet publish src/Bridge.HealthCheck/Bridge.HealthCheck.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/health-client
+      - run: python tools/package_health_probe.py out/health-client/Bridge.HealthCheck.exe out/Bridge-health-plugin.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bridge-health-plugin-experimental
+          path: out/Bridge-health-plugin.zip
+          if-no-files-found: error
+          retention-days: 7
       - run: dotnet publish src/Bridge.Desktop/Bridge.Desktop.csproj -c Release -r win-x64 --self-contained true -o out/windows-x64
       - uses: actions/upload-artifact@v4
         with:
