@@ -327,14 +327,14 @@ public partial class MainWindow : Window
             foreach(var key in keys){
                 var group=new StackPanel{Orientation=Orientation.Horizontal};
                 if(!first){var plus=new TextBlock{Text="+",FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,5,5)};plus.SetResourceReference(TextBlock.ForegroundProperty,"Muted");group.Children.Add(plus);}first=false;
-                var cap=new Border{CornerRadius=new CornerRadius(6),BorderThickness=new Thickness(1),Padding=new Thickness(7,4,7,4),Margin=new Thickness(0,0,5,5)};
-                cap.SetResourceReference(Border.BackgroundProperty,"Bg");cap.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");
+                var cap=new Border{BorderThickness=new Thickness(1),Padding=new Thickness(7,4,7,4),Margin=new Thickness(0,0,5,5)};
+                cap.SetResourceReference(Border.CornerRadiusProperty,"RadiusKeycap");cap.SetResourceReference(Border.BackgroundProperty,"Bg");cap.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");
                 var value=new TextBlock{Text=KeyLabel(key),FontSize=12,FontWeight=FontWeights.Medium,TextWrapping=TextWrapping.NoWrap};
                 value.SetResourceReference(TextBlock.ForegroundProperty,"Fg");
                 System.Windows.Documents.Typography.SetNumeralAlignment(value,FontNumeralAlignment.Tabular);
                 cap.Child=value;group.Children.Add(cap);caps.Children.Add(group);
             }
-            row.Children.Add(caps);var card=new Border{Child=row,CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(1),Padding=new Thickness(10),Margin=new Thickness(0,0,0,12)};card.SetResourceReference(Border.BorderBrushProperty,"Outline");card.SetResourceReference(Border.BackgroundProperty,"Soft");BindingRows.Children.Add(card);
+            row.Children.Add(caps);var card=new Border{Child=row,BorderThickness=new Thickness(1),Padding=new Thickness(10),Margin=new Thickness(0,0,0,12)};card.SetResourceReference(Border.CornerRadiusProperty,"RadiusSmall");card.SetResourceReference(Border.BorderBrushProperty,"Outline");card.SetResourceReference(Border.BackgroundProperty,"Soft");BindingRows.Children.Add(card);
         }
     }
     private void ShowBindings(){RenderBindingRows();HotkeyStatus.Text=raw!=null?"Наблюдение включено.":"Наблюдение выключено.";}
