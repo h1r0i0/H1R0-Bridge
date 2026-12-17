@@ -46,15 +46,19 @@ internal static class Program
                 nav.ApplyTemplate();Pump(w);
                 Check(nav.Template.FindName("NavIcon",nav) is System.Windows.Shapes.Path {Data:not null},"navigation vector icon "+page);
             }
-            void Snapshot(string name,bool bottom=false){
-                if(bottom)scroll.ScrollToEnd();else scroll.ScrollToHome();
+            void RenderVisual(FrameworkElement element,string name,double scale=1){
                 Pump(w);
-                var width=(int)Math.Ceiling(root.ActualWidth);var height=(int)Math.Ceiling(root.ActualHeight);
-                if(width<100||height<100)throw new Exception("WPF layout missing");
-                var bmp=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
-                bmp.Render(root);
+                var width=(int)Math.Ceiling(element.ActualWidth*scale);var height=(int)Math.Ceiling(element.ActualHeight*scale);
+                if(width<1||height<1)throw new Exception("WPF layout missing");
+                var bmp=new RenderTargetBitmap(width,height,96*scale,96*scale,PixelFormats.Pbgra32);
+                bmp.Render(element);
                 var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
                 using var f=File.Create(Path.Combine(output,name+".png"));enc.Save(f);
+            }
+            void Snapshot(string name,bool bottom=false,double scale=1){
+                if(bottom)scroll.ScrollToEnd();else scroll.ScrollToHome();
+                Pump(w);
+                RenderVisual(root,name,scale);
             }
             Check(Named<Border>("HomePage").IsVisible&&!Named<Border>("ThemePage").IsVisible,"home page initially selected");
             Go("NavTheme");
@@ -88,13 +92,15 @@ internal static class Program
             var field=Named<TextBox>("StartText");field.ApplyTemplate();Pump(w);
             Check(field.Template.FindName("FieldShell",field) is Border {CornerRadius.TopLeft:8},"rounded theme-aware text field");
             Snapshot("desktop-dark-theme");
-            Go("NavHome");Check(Status("HomeHealthStatus")=="Канал выключен","overview reflects actual disabled channel");Snapshot("desktop-dark-top");
+            Go("NavHome");Check(Status("HomeHealthStatus")=="Канал выключен","overview reflects actual disabled channel");Snapshot("desktop-dark-top");Snapshot("desktop-dark-top-render2x",false,2);
+            Click(Named<Button>("HomeChannelButton"));Check(Status("HomeHealthStatus").Contains("запущен"),"overview starts real local channel");Snapshot("desktop-home-channel-active");Click(Named<Button>("HomeChannelButton"));Check(Status("HomeHealthStatus").Contains("остановлен"),"overview stops real local channel");
             Go("NavTools");Snapshot("desktop-dark-tools",true);
             var scope=Named<ComboBox>("CaptureScope");scope.ApplyTemplate();Pump(w);
             Check(scope.Background is SolidColorBrush scopeBg&&scopeBg.Color==Color.FromRgb(16,17,28),"capture selector dark resource");
             Check(scope.Template.FindName("PART_Popup",scope) is System.Windows.Controls.Primitives.Popup,"capture selector native popup retained");
             scope.IsDropDownOpen=true;Pump(w);
             Check(scope.IsDropDownOpen&&scope.Template.FindName("PART_Popup",scope) is System.Windows.Controls.Primitives.Popup {IsOpen:true},"actual capture selector popup opens");
+            var popup=(System.Windows.Controls.Primitives.Popup)scope.Template.FindName("PART_Popup",scope);if(popup.Child is FrameworkElement popupVisual)RenderVisual(popupVisual,"desktop-dark-selector-popup",2);
             scope.SelectedIndex=1;scope.IsDropDownOpen=false;Pump(w);
             Check(scope.SelectedIndex==1&&!scope.IsDropDownOpen,"capture selection preserved after closing popup");
             scope.SelectedIndex=0;
@@ -107,8 +113,9 @@ internal static class Program
             File.WriteAllLines(Path.Combine(output,"desktop-contrast.txt"),contrastReport);
             Check(Btn("Остановить всё").Background is SolidColorBrush lightDanger&&lightDanger.Color==Color.FromRgb(164,44,73),"light emergency stop has distinct semantic fill");
             Snapshot("desktop-light-theme");
-            Go("NavHome");Snapshot("desktop-light-top");
+            Go("NavHome");Snapshot("desktop-light-top");Snapshot("desktop-light-top-render2x",false,2);
             Go("NavTools");Check(scope.Background is SolidColorBrush scopeLight&&scopeLight.Color==Color.FromRgb(238,240,247),"capture selector light resource");Snapshot("desktop-light-tools",true);
+            scope.IsDropDownOpen=true;Pump(w);if(popup.Child is FrameworkElement lightPopup)RenderVisual(lightPopup,"desktop-light-selector-popup",2);scope.IsDropDownOpen=false;Pump(w);
             Go("NavHotkeys");Snapshot("desktop-light-bindings",true);
             Go("NavTheme");
             Click(Btn("Переключить тему"));Check(Status("StatusText").Contains("Тёмная"),"theme toggle");
@@ -166,7 +173,8 @@ internal static class Program
             var gaming=Named<CheckBox>("GamingCheck");gaming.ApplyTemplate();Pump(w);
             Check(gaming.Template.FindName("CheckMark",gaming) is System.Windows.Shapes.Path {Visibility:Visibility.Visible},"themed checkbox has checked mark");
             Check(!Named<Button>("StartHealthButton").IsEnabled&&Status("HealthStatus").Contains("игровом"),"game mode revokes local channel and blocks restart");
-            Check(!Named<Button>("CaptureButton").IsEnabled&&!Named<ComboBox>("CaptureScope").IsEnabled&&Status("ToolStatus").Contains("заблокирован"),"gaming blocks screenshot controls and explains reason");
+            Check(!Named<Button>("CaptureButton").IsEnabled&&!Named<ComboBox>("CaptureScope").IsEnabled&&!Named<Button>("HomeChannelButton").IsEnabled&&Status("ToolStatus").Contains("заблокирован"),"gaming blocks screenshot controls and overview channel and explains reason");
+            Check(!w.DecorativeMotionEnabled&&Status("MotionStatus").Contains("отключено"),"gaming immediately disables decorative motion");
             Click(Btn("Сохранить скриншот"));Check(Status("ToolStatus").Contains("заблокирован"),"gaming handler still rejects synthetic click");
             Snapshot("desktop-gaming-block",true);
             Named<CheckBox>("GamingCheck").IsChecked=false;
@@ -200,11 +208,21 @@ internal static class Program
             Check(!w.DecorativeMotionEnabled,"Reduced disables desktop decorative motion");
             Named<ComboBox>("EffectsSelector").SelectedIndex=0;Pump(w);
             Check(Named<System.Windows.Shapes.Ellipse>("HealthRing").Opacity==.35,"Soft intensity changes actual ring");
+            // CompositionTarget reports actual WPF render callbacks. No artificial frames.
+            Named<ComboBox>("MotionSelector").SelectedIndex=0;Pump(w);
+            var frameTimes=new List<double>();
+            EventHandler handler=(_,e)=>{if(e is RenderingEventArgs frame){double ms=frame.RenderingTime.TotalMilliseconds;if(frameTimes.Count==0||ms>frameTimes[^1])frameTimes.Add(ms);}};
+            CompositionTarget.Rendering+=handler;
+            try{for(int i=0;i<20;i++){Go(i%2==0?"NavHome":"NavTheme");System.Threading.Thread.Sleep(12);Pump(w);}}
+            finally{CompositionTarget.Rendering-=handler;}
+            var intervals=frameTimes.Zip(frameTimes.Skip(1),(a,b)=>b-a).ToArray();
+            File.WriteAllText(Path.Combine(output,"desktop-render-trace.json"),System.Text.Json.JsonSerializer.Serialize(new{scope="WPF CI CompositionTarget.Rendering callbacks, not physical DWM or performance acceptance",samples_ms=intervals,system_motion=w.DecorativeMotionEnabled}));
+            Go("NavTheme");Named<ComboBox>("MotionSelector").SelectedIndex=1;Pump(w);
             w.Close();w=null;
             w=new MainWindow();w.Show();Pump(w);
             Check(((TextBlock)w.FindName("StatusText")).Text.Contains("Тёмная"),"theme persisted across actual window recreation");
             Check(Named<ComboBox>("MotionSelector").SelectedIndex==1&&Named<ComboBox>("EffectsSelector").SelectedIndex==0,"motion preferences persisted across window recreation");
-            File.WriteAllLines(Path.Combine(output,"desktop-results.txt"),checks.Prepend("Real WPF visual-tree render and routed UI events on Windows CI. No native desktop screenshot, physical input or file/ADB dialogs tested."));
+            File.WriteAllLines(Path.Combine(output,"desktop-results.txt"),checks.Prepend("Real WPF visual-tree render, separate popup visual and 2x rasterization on Windows CI. Not native DPI, physical input, DWM frame capture or file/ADB dialogs."));
             Console.WriteLine("WPF checks passed: "+checks.Count);
             return 0;
         }catch(Exception e){Console.Error.WriteLine(e);return 1;}
