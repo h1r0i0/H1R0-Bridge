@@ -115,6 +115,14 @@ def main(out):
                     tab(section)
                     check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{section} fits {width} CSS px')
                     shot(f'remote-{section}-{width}')
+            # Measure actual text fragments, not merely document overflow.
+            def labels_fit(p):
+                return p.evaluate("""() => [...document.querySelectorAll('nav button span,.actions button')].every(el => {
+                    const range=document.createRange(); range.selectNodeContents(el);
+                    const rects=[...range.getClientRects()].filter(r=>r.width>0);
+                    const box=el.closest('button').getBoundingClientRect();
+                    return rects.length===1 && rects[0].left>=box.left-1 && rects[0].right<=box.right+1;
+                })""")
             # WCAG sRGB luminance contrast for the actual CSS palette tokens.
             # This does not cover every pixel of gradients or OS-rendered controls.
             ratios={}
@@ -148,6 +156,7 @@ def main(out):
                     for section in ('home','settings','history'):
                         tab(section)
                         check(page.locator('nav svg').count()==3,f'{section} semantic navigation icons')
+                        check(labels_fit(page),f'{mode} {section} {width} labels fit on one line')
                         check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{mode} {section} fits {width}')
                         if section=='home':
                             check(page.locator('.orbit').evaluate("el => (el.clientWidth-el.querySelector('.orb').offsetWidth)/2-12 >= 4"),f'{width} orb ring clearance')
@@ -202,6 +211,7 @@ def main(out):
             for section in ('home','settings','history'):
                 page3.locator('#tab-'+section).click()
                 check(page3.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'200% CSS text {section} fits 320')
+                check(labels_fit(page3),f'200% CSS text {section} labels remain intact')
                 page3.screenshot(path=str(out/f'remote-text200-{section}-320-3x.png'),full_page=True)
             ctx3.close()
             browser.close()
