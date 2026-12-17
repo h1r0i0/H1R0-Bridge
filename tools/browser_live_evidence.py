@@ -39,6 +39,8 @@ def main(out):
             def connect(value):
                 page.locator('#token').fill(value);page.locator('#connect').click()
             def tab(name): page.locator('#tab-'+name).click()
+            check(page.locator('#mode').input_value()=='schedule' and page.locator('#start').input_value()=='08:00' and page.locator('#end').input_value()=='20:00','default schedule agrees with desktop')
+            tab('settings');page.locator('#mode').select_option('dark');tab('home')
             check(page.locator('#connect').evaluate("(el)=>getComputedStyle(el).transitionDuration.includes('0.18s')"),'bounded control transition')
             page.emulate_media(reduced_motion='reduce')
             check(page.locator('#connect').evaluate("(el)=>getComputedStyle(el).transitionDuration==='0s'"),'reduced motion disables transitions')
@@ -71,11 +73,11 @@ def main(out):
             page.locator('#theme').click();check(page.locator('html').get_attribute('data-theme')=='light','light toggle');expect(page.locator('html')).not_to_have_class('theme-switching');shot('remote-live-light')
             tab('settings');page.locator('#mode').select_option('dark');check(page.locator('html').get_attribute('data-theme')=='dark','dark mode')
             page.locator('#mode').select_option('system');check(page.locator('html').get_attribute('data-theme')=='dark','system dark')
-            page.locator('#mode').select_option('schedule');page.locator('#start').fill('08:00');page.locator('#end').fill('08:00');check(page.locator('#save-schedule').is_disabled() and page.locator('#start').get_attribute('aria-invalid')=='true','invalid schedule cannot be saved')
+            page.locator('#mode').select_option('schedule');check(page.locator('#start').get_attribute('inputmode')=='numeric','numeric schedule keyboard requested');page.locator('#start').fill('0800');check(page.locator('#start').input_value()=='08:00','24 hour input formats four digits');page.locator('#end').fill('08:00');check(page.locator('#save-schedule').is_disabled() and page.locator('#start').get_attribute('aria-invalid')=='true','invalid schedule cannot be saved')
             check('разных' in page.locator('#theme-status').inner_text(),'invalid schedule');shot('remote-invalid-schedule')
             page.locator('#start').fill('22:00');page.locator('#end').fill('06:00');page.locator('#save-schedule').click()
             check('сохранены' in page.locator('#theme-status').inner_text(),'schedule saved');shot('remote-settings')
-            tab('history');check('Связь проверена' in page.locator('#events').inner_text() and 'Ошибка подключения' in page.locator('#events').inner_text(),'actual session history')
+            tab('history');check(page.locator('#revoke').is_visible() and page.locator('#revoke').is_enabled(),'session action available outside home');check('Связь проверена' in page.locator('#events').inner_text() and 'Ошибка подключения' in page.locator('#events').inner_text(),'actual session history')
             check(s.token not in page.locator('#events').inner_text(),'no token in history');shot('remote-history')
             page.locator('#clear-history').click();check(page.locator('#empty-events').is_visible() and page.locator('#events').is_hidden(),'history cleared');shot('remote-history-empty')
             tab('home');page.locator('#disconnect').click();check(s.authorized('Bearer '+s.token),'local disconnect keeps server token');shot('remote-local-disconnect')
@@ -98,12 +100,12 @@ def main(out):
             page.locator('#connect').click()
             check(entered.wait(timeout=3),'second refresh reached server')
             check(page.locator('#revoke').is_enabled(),'revoke available during refresh')
-            page.locator('#revoke').click()
+            tab('history');page.locator('#revoke').click()
             release.set();delay.clear()
             expect(page.locator('#status')).to_have_text('Сессия отозвана.',timeout=10000)
             check(page.locator('#headline').inner_text()=='Доступ отозван','revocation clears connection state')
             check(page.locator('#connection-hero').get_attribute('data-state')=='revoked','revoke has distinct core state')
-            check(not s.authorized('Bearer '+token),'actual server revocation');shot('remote-revoked')
+            check(not s.authorized('Bearer '+token),'actual server revocation');check(page.locator('#events li[data-kind=revoked]').count()==1,'typed revoked history');tab('home');shot('remote-revoked')
             check(not errors,'no JS exceptions')
             check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),'no horizontal overflow')
             check(token not in (page.evaluate("localStorage.getItem('bridge-theme')") or ''),'token not persisted')
@@ -141,12 +143,14 @@ def main(out):
                     ratio=(b+.05)/(a+.05)
                     ratios[mode][foreground+'/'+background]=round(ratio,3)
                     check(ratio>=3,f'{mode} {foreground}/{background} control contrast >=3')
-                for width in (320,390,430):
+                for width in (320,360,390,430):
                     page.set_viewport_size({'width':width,'height':844})
                     for section in ('home','settings','history'):
                         tab(section)
                         check(page.locator('nav svg').count()==3,f'{section} semantic navigation icons')
                         check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{mode} {section} fits {width}')
+                        if section=='home':
+                            check(page.locator('.orbit').evaluate("el => (el.clientWidth-el.querySelector('.orb').offsetWidth)/2-12 >= 4"),f'{width} orb ring clearance')
                         shot(f'remote-{mode}-{section}-{width}')
             (out/'remote-contrast.json').write_text(json.dumps(ratios,indent=2),encoding='utf-8')
             # A distinct, real server-side short lease; no mocked fetch.
@@ -164,6 +168,8 @@ def main(out):
             check(page.locator('#connection-hero').get_attribute('data-state')=='expired' and page.locator('#lease').is_hidden(),'expiry removes connected state and timer')
             check(page.locator('#disconnect').is_disabled() and page.locator('#revoke').is_disabled(),'expired session disables actions')
             shot('remote-expired')
+            tab('history');check(page.locator('#events li[data-kind=warning]').count()==1,'typed expiry warning history');shot('remote-expired-history')
+            tab('settings');page.locator('#motion').select_option('off');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'explicit Off disables controls');page.locator('#effects').select_option('pulse');check(page.locator('html').get_attribute('data-effects')=='pulse','Pulse intensity applied');shot('remote-motion-off');page.locator('#motion').select_option('reduced');check(page.locator('html').get_attribute('data-motion')=='reduced','explicit Reduced mode');page.locator('#effects').select_option('soft');check(page.locator('html').get_attribute('data-effects')=='soft','Soft intensity applied');page.locator('#motion').select_option('full');page.locator('#effects').select_option('core');tab('home')
             # Capture actual browser requestAnimationFrame timing on twenty rapid palette
             # changes. This is CI timing evidence only, not physical GPU performance.
             frames=page.evaluate("""async () => {
