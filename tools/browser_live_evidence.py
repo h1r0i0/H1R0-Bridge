@@ -115,6 +115,14 @@ def main(out):
                     tab(section)
                     check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{section} fits {width} CSS px')
                     shot(f'remote-{section}-{width}')
+            # Measure actual text fragments, not merely document overflow.
+            def labels_fit(p):
+                return p.evaluate("""() => [...document.querySelectorAll('nav button span,.actions button')].every(el => {
+                    const range=document.createRange(); range.selectNodeContents(el);
+                    const rects=[...range.getClientRects()].filter(r=>r.width>0);
+                    const box=el.closest('button').getBoundingClientRect();
+                    return rects.length===1 && rects[0].left>=box.left-1 && rects[0].right<=box.right+1;
+                })""")
             # WCAG sRGB luminance contrast for the actual CSS palette tokens.
             # This does not cover every pixel of gradients or OS-rendered controls.
             ratios={}
@@ -148,6 +156,7 @@ def main(out):
                     for section in ('home','settings','history'):
                         tab(section)
                         check(page.locator('nav svg').count()==3,f'{section} semantic navigation icons')
+                        check(labels_fit(page),f'{mode} {section} {width} labels fit on one line')
                         check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'{mode} {section} fits {width}')
                         if section=='home':
                             check(page.locator('.orbit').evaluate("el => (el.clientWidth-el.querySelector('.orb').offsetWidth)/2-12 >= 4"),f'{width} orb ring clearance')
@@ -169,6 +178,27 @@ def main(out):
             check(page.locator('#disconnect').is_disabled() and page.locator('#revoke').is_disabled(),'expired session disables actions')
             shot('remote-expired')
             tab('history');check(page.locator('#events li[data-kind=warning]').count()==1,'typed expiry warning history');shot('remote-expired-history')
+            # Deterministic authenticated sub-second lease: the real HTTP handler
+            # reports zero because it floors seconds. Never classify it as a bad token.
+            tab('home')
+            original_clock=s.clock
+            frozen=original_clock()
+            with s.lock:
+                s.token=Session().token
+                s.clock=lambda: frozen
+                s.deadline=frozen+0.5
+            try:
+                connect(s.token)
+                expect(page.locator('#headline')).to_have_text('Срок сессии истёк',timeout=5000)
+                tab('history');expect(page.locator('#events li[data-kind=warning]')).to_have_count(2);tab('home')
+                check(page.locator('#connection-hero').get_attribute('data-state')=='expired' and page.locator('#lease').is_hidden(),'authenticated zero-second lease fails closed as expired')
+                check(page.locator('#disconnect').is_disabled() and page.locator('#revoke').is_disabled(),'zero-second lease clears session controls')
+            finally:
+                with s.lock:
+                    s.clock=original_clock
+                    s.token=''
+                    s.deadline=original_clock()
+
             tab('settings');page.locator('#motion').select_option('off');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'explicit Off disables controls');page.locator('#effects').select_option('pulse');check(page.locator('html').get_attribute('data-effects')=='pulse','Pulse intensity applied');shot('remote-motion-off');page.locator('#motion').select_option('reduced');check(page.locator('html').get_attribute('data-motion')=='reduced','explicit Reduced mode');page.locator('#effects').select_option('soft');check(page.locator('html').get_attribute('data-effects')=='soft','Soft intensity applied');page.locator('#motion').select_option('full');page.locator('#effects').select_option('core');tab('home')
             # Capture actual browser requestAnimationFrame timing on twenty rapid palette
             # changes. This is CI timing evidence only, not physical GPU performance.
@@ -202,6 +232,7 @@ def main(out):
             for section in ('home','settings','history'):
                 page3.locator('#tab-'+section).click()
                 check(page3.evaluate('document.documentElement.scrollWidth <= innerWidth'),f'200% CSS text {section} fits 320')
+                check(labels_fit(page3),f'200% CSS text {section} labels remain intact')
                 page3.screenshot(path=str(out/f'remote-text200-{section}-320-3x.png'),full_page=True)
             ctx3.close()
             browser.close()

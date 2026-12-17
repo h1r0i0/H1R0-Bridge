@@ -91,9 +91,11 @@ async function refresh(quiet=false){
     const data=await request('/api/status','GET',credential,controller);
     if(id!==generation)return;
     if(expired()){disconnect('Срок сессии истёк. Нужен новый токен.','expired');return;}
-    if(!data||!Number.isInteger(data.remaining_seconds)||data.remaining_seconds<1||data.remaining_seconds>900||
+    if(!data||!Number.isInteger(data.remaining_seconds)||data.remaining_seconds<0||data.remaining_seconds>900||
        !['os','release','architecture'].every(key=>typeof data[key]==='string'&&data[key].length<=512))
       throw Error('Некорректный ответ сервера');
+    // The authenticated server floors fractional remaining time to zero. Fail closed as expired, not as malformed data.
+    if(data.remaining_seconds===0){disconnect('Срок сессии истёк. Нужен новый токен.','expired');return;}
     // Count elapsed network time against the lease. A local wall-clock jump
     // may shorten a session, but cannot extend the monotonic deadline.
     const next=started+data.remaining_seconds*1000,nextWall=wallStarted+data.remaining_seconds*1000;
@@ -103,6 +105,7 @@ async function refresh(quiet=false){
     display(data);setStatus('Проверка успешна. Только чтение.');
     if(!quiet)log('checked');
   }catch(e){
+    if(id===generation&&expired()){disconnect('Срок сессии истёк. Нужен новый токен.','expired');return;}
     if(id===generation){const message=e.message==='HTTP 401'?'Токен недействителен или истёк. Получите новый токен.':e.name==='AbortError'?'Сервер не ответил вовремя. Проверьте локальную связь.':'Не удалось проверить связь. Проверьте локальный сервер.';disconnect(message,'error',e.message==='HTTP 401'?'HTTP 401':'');}
   }finally{
     if(id===generation){active=null;phase='idle';controls();tick();}
