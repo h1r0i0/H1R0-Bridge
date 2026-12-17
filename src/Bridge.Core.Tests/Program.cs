@@ -178,5 +178,35 @@ await using(var host=Bridge.Core.Ipc.HealthPipeHost.StartLocal(TimeSpan.FromSeco
     await host.StopAsync();
     Check(await Bridge.Core.Ipc.HealthPipeClient.CheckAsync(host.PipeName)==Bridge.Core.Ipc.HealthCheckStatus.Unavailable,"stopped endpoint becomes unavailable");
 }
+// Isolated private pairing core; no network or device authentication is claimed.
+var pairClock=new FakeTime();
+var pairing=new Bridge.Core.Transport.PairingGate(pairClock);
+string peer=new string('a',64),otherPeer=new string('b',64);
+Check(pairing.TryClaim(new string('0',64),peer)==null,"pairing denies without local invitation");
+var offer=pairing.CreateLocal(TimeSpan.FromSeconds(60));
+Check(offer.Length==64&&offer.All(c=>c is >= '0' and <= '9' or >= 'a' and <= 'f'),"pairing invitation random canonical format");
+Check(pairing.TryClaim(offer,"invalid")==null,"pairing rejects invalid fingerprint");
+var claim=pairing.TryClaim(offer,peer);
+Check(claim!=null&&claim.PeerKeySha256==peer,"pairing claims exact verified peer");
+Check(pairing.TryClaim(offer,peer)==null,"pairing invitation replay denied");
+Check(!pairing.ApproveLocal(claim!.Id,otherPeer),"pairing cannot switch fingerprint");
+Check(pairing.ApproveLocal(claim.Id,peer),"pairing explicit local approval");
+Check(!pairing.ApproveLocal(claim.Id,peer),"pairing approval replay denied");
+offer=pairing.CreateLocal(TimeSpan.FromSeconds(10));pairClock.Advance(10);
+Check(pairing.TryClaim(offer,peer)==null,"pairing expired invitation denied");
+offer=pairing.CreateLocal(TimeSpan.FromSeconds(10));claim=pairing.TryClaim(offer,peer);pairClock.Advance(10);
+Check(claim!=null&&!pairing.ApproveLocal(claim.Id,peer),"pairing pending approval expires");
+offer=pairing.CreateLocal(TimeSpan.FromSeconds(10));claim=pairing.TryClaim(offer,peer);pairing.RevokeLocal();
+Check(claim!=null&&!pairing.ApproveLocal(claim.Id,peer),"pairing revoke invalidates pending claim");
+offer=pairing.CreateLocal(TimeSpan.FromSeconds(10));var replacement=pairing.CreateLocal(TimeSpan.FromSeconds(10));
+Check(pairing.TryClaim(offer,peer)==null&&pairing.TryClaim(replacement,peer)!=null,"new pairing invitation supersedes previous");
+offer=pairing.CreateLocal(TimeSpan.FromSeconds(10));
+for(int i=0;i<8;i++)Check(pairing.TryClaim("bad",peer)==null,"pairing rejects invalid attempt "+i);
+Check(pairing.TryClaim(offer,peer)==null,"pairing bounded failed attempts invalidate offer");
+offer=pairing.CreateLocal(TimeSpan.FromSeconds(10));
+var racers=await Task.WhenAll(Enumerable.Range(0,8).Select(_=>Task.Run(()=>pairing.TryClaim(offer,peer))));
+Check(racers.Count(x=>x!=null)==1,"pairing concurrent claim only one winner");
+bool pairingDurationDenied=false;try{pairing.CreateLocal(TimeSpan.FromMinutes(3));}catch(ArgumentOutOfRangeException){pairingDurationDenied=true;}
+Check(pairingDurationDenied,"pairing rejects excessive invitation lifetime");
 Console.WriteLine($"{count} checks passed");
 sealed class FakeTime : TimeProvider { long stamp; public override long TimestampFrequency=>1; public override long GetTimestamp()=>stamp; public void Advance(long seconds)=>stamp+=seconds; }
