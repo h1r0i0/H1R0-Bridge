@@ -1,0 +1,2 @@
+# Historical visuals
+The old remote-*-005.png frames were not captured from revision 005 and have been removed from the current tree. They remain available at historical source commit 706091761398a778c523a4b25d6421ed1f8a7a94. Do not review them as the current implementation. Use the exact source SHA and manifest in the public CI export described in ../PUBLIC_VISUAL_EXPORT.md. No screenshot is accepted without provenance.

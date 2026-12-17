@@ -1,5 +1,9 @@
 name: Bridge visual evidence
 on:
+  push:
+    branches: [development]
+    paths:
+      - 'docs/PUBLIC_VISUAL_EXPORT.md'
   pull_request:
     branches: [development]
     paths:
@@ -10,6 +14,10 @@ on:
       - 'tools/browser_live_evidence.py'
       - 'tools/package_visual_evidence.py'
       - 'docs/CLAUDE_VISUAL_REVIEW_005.md'
+      - 'docs/PUBLIC_VISUAL_EXPORT.md'
+      - 'docs/CLAUDE_VISUAL_REVIEW_006.md'
+      - 'tools/generate_aura_tokens.py'
+      - 'design/AuraNexus/**'
       - '.github/workflows/visual-evidence.yml'
   workflow_dispatch:
 permissions:
@@ -69,11 +77,66 @@ jobs:
       - run: python tools/package_visual_evidence.py evidence report --commit "${{ github.sha }}" --run "${{ github.run_id }}"
       - name: Attach external review instruction and exact source subset
         run: |
-          cp docs/CLAUDE_VISUAL_REVIEW_005.md report/CLAUDE-REVIEW.txt
-          git archive --format=zip --output=report/Bridge-design-source.zip HEAD src/Bridge.Desktop remote design/AuraNexus tests/Bridge.Visual tools/browser_live_evidence.py tools/package_visual_evidence.py .github/workflows/visual-evidence.yml AGENTS.md docs
+          if test -f docs/CLAUDE_VISUAL_REVIEW_006.md; then cp docs/CLAUDE_VISUAL_REVIEW_006.md report/CLAUDE-REVIEW.txt; else cp docs/CLAUDE_VISUAL_REVIEW_005.md report/CLAUDE-REVIEW.txt; fi
+          git archive --format=zip --output=report/Bridge-design-source.zip HEAD
           python -c "import zipfile; from pathlib import Path; p=Path('report'); z=zipfile.ZipFile(p/'Bridge-visual-evidence.zip','a',compression=zipfile.ZIP_DEFLATED); z.write(p/'CLAUDE-REVIEW.txt','CLAUDE-REVIEW.txt'); z.write(p/'Bridge-design-source.zip','Bridge-design-source.zip'); z.close(); z=zipfile.ZipFile(p/'Bridge-visual-evidence.zip'); assert z.testzip() is None; z.close()"
       - uses: actions/upload-artifact@v4
         with:
           name: Bridge-phone-visual-report
           path: report/
           if-no-files-found: error
+
+  public-review:
+    # Only an explicitly requested export on the trusted development branch.
+    # PR workflows never receive a write token; no physical device data is collected.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development'
+    needs: [report]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bridge-phone-visual-report
+          path: ${{ runner.temp }}/bridge-public-review
+      - name: Validate exact CI artifact and publish immutable export branch
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          export_dir="$RUNNER_TEMP/bridge-public-review"
+          export EXPORT_DIR="$export_dir"
+          python - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          p=Path(os.environ['EXPORT_DIR'])
+          manifest=json.loads((p/'manifest.json').read_text())
+          assert manifest['commit']==os.environ['SOURCE_SHA'] and manifest['run']==os.environ['RUN_ID']
+          assert hashlib.sha256((p/'Bridge-visual-report.pdf').read_bytes()).hexdigest()==manifest['pdf_sha256']
+          with zipfile.ZipFile(p/'Bridge-visual-evidence.zip') as z:
+              assert z.testzip() is None
+              for item in manifest['files']:
+                  assert hashlib.sha256(z.read(item['path'])).hexdigest()==item['sha256']
+          PY
+          branch="exports/visual-$SOURCE_SHA"
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null 2>&1; then
+            echo "Immutable export already exists: $branch"
+            exit 0
+          fi
+          git switch --orphan "$branch"
+          git config user.name "H1R0 CI evidence"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for name in Bridge-visual-report.pdf Bridge-visual-evidence.zip Bridge-design-source.zip CLAUDE-REVIEW.txt manifest.json; do
+            test -f "$export_dir/$name"
+            test "$(stat -c%s "$export_dir/$name")" -lt 95000000
+            cp "$export_dir/$name" .
+            git add -- "$name"
+          done
+          printf 'Synthetic CI evidence only. Source: %s. Run: %s. No physical device or release acceptance.\n' "$SOURCE_SHA" "$RUN_ID" > README.md
+          git add README.md
+          git commit -m "Public visual review evidence for $SOURCE_SHA"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "Public branch: $branch" >> "$GITHUB_STEP_SUMMARY"
