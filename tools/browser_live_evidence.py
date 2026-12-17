@@ -102,10 +102,10 @@ def main(out):
             check(page.locator('#revoke').is_enabled(),'revoke available during refresh')
             tab('history');page.locator('#revoke').click()
             release.set();delay.clear()
-            expect(page.locator('#status')).to_have_text('Сессия отозвана.',timeout=10000)
+            expect(page.locator('#status')).to_have_text('Для новой связи нужен новый токен.',timeout=10000)
             check(page.locator('#headline').inner_text()=='Доступ отозван','revocation clears connection state')
             check(page.locator('#connection-hero').get_attribute('data-state')=='revoked','revoke has distinct core state')
-            check(not s.authorized('Bearer '+token),'actual server revocation');check(page.locator('#events li[data-kind=revoked]').count()==1,'typed revoked history');tab('home');shot('remote-revoked')
+            check(not s.authorized('Bearer '+token),'actual server revocation');check(page.locator('#connection').is_hidden() and page.locator('#global-state').inner_text()=='Отозвана','terminal state does not repeat hero pill');check(page.locator('#events li[data-kind=revoked]').count()==1,'typed revoked history');tab('home');shot('remote-revoked')
             check(not errors,'no JS exceptions')
             check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'),'no horizontal overflow')
             check(token not in (page.evaluate("localStorage.getItem('bridge-theme')") or ''),'token not persisted')
@@ -199,7 +199,7 @@ def main(out):
                     s.token=''
                     s.deadline=original_clock()
 
-            tab('settings');page.locator('#motion').select_option('off');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'explicit Off disables controls');page.locator('#effects').select_option('pulse');check(page.locator('html').get_attribute('data-effects')=='pulse','Pulse intensity applied');shot('remote-motion-off');page.locator('#motion').select_option('reduced');check(page.locator('html').get_attribute('data-motion')=='reduced','explicit Reduced mode');page.locator('#effects').select_option('soft');check(page.locator('html').get_attribute('data-effects')=='soft','Soft intensity applied');page.locator('#motion').select_option('full');page.locator('#effects').select_option('core');tab('home')
+            tab('settings');page.locator('#motion').select_option('off');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'explicit Off disables controls');page.locator('#effects').select_option('pulse');check(page.locator('html').get_attribute('data-effects')=='pulse','Pulse intensity applied');shot('remote-motion-off');page.locator('#motion').select_option('reduced');check(page.locator('html').get_attribute('data-motion')=='reduced','explicit Reduced mode');expect(page.locator('html')).not_to_have_class('theme-switching');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration.split(',').every(x=>parseFloat(x)>0&&parseFloat(x)<=.12)"),'Reduced uses at most 120ms colour feedback');check(page.locator('#revoke').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'Reduced never animates revoke');check(page.locator('#motion-status').inner_text()!='Анимации выключены.','Reduced status differs from Off');shot('remote-motion-reduced');page.emulate_media(reduced_motion='reduce');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'OS preference overrides explicit Reduced');page.emulate_media(reduced_motion='no-preference');page.locator('#effects').select_option('soft');check(page.locator('html').get_attribute('data-effects')=='soft','Soft intensity applied');page.locator('#motion').select_option('full');page.locator('#effects').select_option('core');tab('home')
             # Capture actual browser requestAnimationFrame timing on twenty rapid palette
             # changes. This is CI timing evidence only, not physical GPU performance.
             frames=page.evaluate("""async () => {
@@ -219,6 +219,29 @@ def main(out):
             check(all(frames[i]['theme']!=frames[i-1]['theme'] for i in range(1,len(frames))),'rapid theme toggles remain consistent')
             (out/'remote-theme-frame-trace.json').write_text(json.dumps({'scope':'Chromium CI requestAnimationFrame intervals; not device timing or contrast proof','samples':frames},indent=2),encoding='utf-8')
             check(not errors,'no JS errors after expiry and rapid theme changes')
+            # Actual keyboard focus and resolved animation properties for each
+            # explicit motion mode. These are browser CI samples, not device FPS.
+            tab('settings')
+            motion_samples=[]
+            for theme in ('dark','light'):
+                page.locator('#mode').select_option(theme)
+                expect(page.locator('html')).not_to_have_class('theme-switching')
+                page.locator('#tab-settings').focus()
+                page.keyboard.press('ArrowLeft')
+                check(page.locator('#tab-home').evaluate("el=>el.matches(':focus-visible')"),f'{theme} keyboard nav focus visible')
+                shot(f'remote-{theme}-keyboard-nav-focus')
+                page.locator('#tab-settings').click()
+                for mode in ('full','reduced','off'):
+                    page.locator('#motion').select_option(mode)
+                    sample=page.evaluate("""() => {
+                        const el=document.querySelector('#connect'),cs=getComputedStyle(el);
+                        return {mode:document.documentElement.dataset.motion,properties:cs.transitionProperty,durations:cs.transitionDuration,orbAnimation:getComputedStyle(document.querySelector('.orb')).animationName,revoke:getComputedStyle(document.querySelector('#revoke')).transitionDuration};
+                    }""")
+                    motion_samples.append(dict(sample,theme=theme))
+                    check(sample['revoke']=='0s',f'{theme} {mode} revoke instant')
+            (out/'remote-motion-modes.json').write_text(json.dumps({'scope':'Actual Chromium computed styles; not physical animation timing','samples':motion_samples},indent=2),encoding='utf-8')
+            page.locator('#motion').select_option('full')
+
             # Additional real Chromium rasterization at 3x and independent CSS text scaling.
             ctx3=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=3,color_scheme='dark',is_mobile=True,has_touch=True)
             page3=ctx3.new_page();page3.goto(f'http://127.0.0.1:{server.server_port}/')
