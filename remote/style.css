@@ -65,7 +65,9 @@ button:enabled:active{transform:translateY(1px)}
 .hero[data-state=connected] .orb{animation:core-connected var(--motion-connected) var(--motion-ease) 1}
 @keyframes core-check{0%,100%{transform:scale(1)}50%{transform:scale(.94)}}
 @keyframes core-connected{0%,100%{transform:scale(1)}55%{transform:scale(1.055)}}
-.theme-switching *, .theme-switching *::before,.theme-switching *::after,:root[data-motion=reduced] *,:root[data-motion=off] *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+.theme-switching *, .theme-switching *::before,.theme-switching *::after,:root[data-motion=off] *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+:root[data-motion=reduced] *{animation:none!important;scroll-behavior:auto!important}
+:root[data-motion=reduced] :is(button,input,select){transition:background-color var(--motion-fast) var(--motion-ease),border-color var(--motion-fast) var(--motion-ease),color var(--motion-fast) var(--motion-ease)!important}
 :root[data-motion=reduced] button:enabled:active,:root[data-motion=off] button:enabled:active{transform:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}button:enabled:active{transform:none}}
 @media(max-width:350px){main{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}section{padding:12px}nav button{font-size:0.75rem;gap:3px;padding-inline:3px}}
@@ -73,3 +75,10 @@ button:enabled:active{transform:translateY(1px)}
 nav button span{white-space:nowrap;overflow-wrap:normal;word-break:normal}
 /* Keep the emergency revoke immediate; only its visual hierarchy changes. */
 #revoke:enabled{background:var(--panel);color:var(--danger);border-color:var(--danger)}
+
+/* Terminal states have a single descriptive headline and actionable detail. */
+.hero:is([data-state=revoked],[data-state=expired],[data-state=disconnected],[data-state=error]) .pill{display:none}
+/* Session revocation and disconnect are never animated, even in Reduced. */
+:root[data-motion=reduced] :is(#disconnect,#revoke){transition:none!important;transform:none!important}
+:root.theme-switching :is(button,input,select){transition:none!important}
+@media(prefers-reduced-motion:reduce){:root[data-motion=reduced] :is(button,input,select){transition:none!important}}
