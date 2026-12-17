@@ -78,7 +78,7 @@ jobs:
       - name: Attach external review instruction and exact source subset
         run: |
           if test -f docs/CLAUDE_VISUAL_REVIEW_006.md; then cp docs/CLAUDE_VISUAL_REVIEW_006.md report/CLAUDE-REVIEW.txt; else cp docs/CLAUDE_VISUAL_REVIEW_005.md report/CLAUDE-REVIEW.txt; fi
-          git archive --format=zip --output=report/Bridge-design-source.zip HEAD src/Bridge.Desktop remote design/AuraNexus tests/Bridge.Visual tools/browser_live_evidence.py tools/package_visual_evidence.py .github/workflows/visual-evidence.yml AGENTS.md docs
+          git archive --format=zip --output=report/Bridge-design-source.zip HEAD
           python -c "import zipfile; from pathlib import Path; p=Path('report'); z=zipfile.ZipFile(p/'Bridge-visual-evidence.zip','a',compression=zipfile.ZIP_DEFLATED); z.write(p/'CLAUDE-REVIEW.txt','CLAUDE-REVIEW.txt'); z.write(p/'Bridge-design-source.zip','Bridge-design-source.zip'); z.close(); z=zipfile.ZipFile(p/'Bridge-visual-evidence.zip'); assert z.testzip() is None; z.close()"
       - uses: actions/upload-artifact@v4
         with:
