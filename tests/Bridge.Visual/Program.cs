@@ -51,7 +51,14 @@ internal static class Program
                 var width=(int)Math.Ceiling(element.ActualWidth*scale);var height=(int)Math.Ceiling(element.ActualHeight*scale);
                 if(width<1||height<1)throw new Exception("WPF layout missing");
                 var bmp=new RenderTargetBitmap(width,height,96*scale,96*scale,PixelFormats.Pbgra32);
-                bmp.Render(element);
+                // Render the live visual's own bounds, not its parent-relative layout
+                // offset. The prior direct render could crop the right/bottom margin.
+                var visual=new DrawingVisual();
+                using(var dc=visual.RenderOpen()){
+                    dc.DrawRectangle((Brush)w.Resources["Bg"],null,new Rect(0,0,element.ActualWidth,element.ActualHeight));
+                    dc.DrawRectangle(new VisualBrush(element){Stretch=Stretch.Fill,AlignmentX=AlignmentX.Left,AlignmentY=AlignmentY.Top,ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,element.ActualWidth,element.ActualHeight)},null,new Rect(0,0,element.ActualWidth,element.ActualHeight));
+                }
+                bmp.Render(visual);
                 var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
                 using var f=File.Create(Path.Combine(output,name+".png"));enc.Save(f);
             }
