@@ -119,6 +119,13 @@ def main(out):
             # expand innerWidth to fit overflowing content, making scrollWidth<=innerWidth pass.
             def strict_viewport(p,width):
                 return p.evaluate("""width => document.documentElement.scrollWidth<=width && innerWidth<=width && document.documentElement.clientWidth<=width""",width)
+            def select_labels_fit(p):
+                return p.evaluate("""() => [...document.querySelectorAll('select')].every(el => {
+                    const cs=getComputedStyle(el),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+                    ctx.font=[cs.fontStyle,cs.fontWeight,cs.fontSize,cs.fontFamily].join(' ');
+                    const room=el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+                    return [...el.options].every(opt=>ctx.measureText(opt.text).width<=room+1);
+                })""")
             # Measure actual text fragments, not merely document overflow.
             def labels_fit(p):
                 return p.evaluate("""() => [...document.querySelectorAll('nav button span,.actions button')].every(el => {
@@ -203,7 +210,7 @@ def main(out):
                     s.token=''
                     s.deadline=original_clock()
 
-            tab('settings');page.locator('#motion').select_option('off');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'explicit Off disables controls');page.locator('#effects').select_option('pulse');check(page.locator('html').get_attribute('data-effects')=='pulse','Pulse intensity applied');shot('remote-motion-off');page.locator('#motion').select_option('reduced');check(page.locator('html').get_attribute('data-motion')=='reduced','explicit Reduced mode');expect(page.locator('html')).not_to_have_class('theme-switching');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration.split(',').every(x=>parseFloat(x)>0&&parseFloat(x)<=.12)"),'Reduced uses at most 120ms colour feedback');check(page.locator('#revoke').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'Reduced never animates revoke');check(page.locator('#motion-status').inner_text()!='Анимации выключены.','Reduced status differs from Off');shot('remote-motion-reduced');page.emulate_media(reduced_motion='reduce');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'OS preference overrides explicit Reduced');page.emulate_media(reduced_motion='no-preference');page.locator('#effects').select_option('soft');check(page.locator('html').get_attribute('data-effects')=='soft','Soft intensity applied');page.locator('#motion').select_option('full');page.locator('#effects').select_option('core');tab('home')
+            tab('settings');page.locator('#motion').select_option('off');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'explicit Off disables controls');page.locator('#effects').select_option('pulse');check(page.locator('html').get_attribute('data-effects')=='pulse','Pulse intensity applied');check(page.locator('#effects-description').inner_text()=='Pulse — выразительный','effect full description remains visible');shot('remote-motion-off');page.locator('#motion').select_option('reduced');check(page.locator('html').get_attribute('data-motion')=='reduced','explicit Reduced mode');expect(page.locator('html')).not_to_have_class('theme-switching');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration.split(',').every(x=>parseFloat(x)>0&&parseFloat(x)<=.12)"),'Reduced uses at most 120ms colour feedback');check(page.locator('#revoke').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'Reduced never animates revoke');check(page.locator('#motion-status').inner_text()!='Анимации выключены.','Reduced status differs from Off');shot('remote-motion-reduced');page.emulate_media(reduced_motion='reduce');check(page.locator('#connect').evaluate("el=>getComputedStyle(el).transitionDuration==='0s'"),'OS preference overrides explicit Reduced');page.emulate_media(reduced_motion='no-preference');page.locator('#effects').select_option('soft');check(page.locator('html').get_attribute('data-effects')=='soft','Soft intensity applied');page.locator('#motion').select_option('full');page.locator('#effects').select_option('core');tab('home')
             # Capture actual browser requestAnimationFrame timing on twenty rapid palette
             # changes. This is CI timing evidence only, not physical GPU performance.
             frames=page.evaluate("""async () => {
@@ -264,6 +271,8 @@ def main(out):
                         metrics=page3.evaluate("""() => ({scroll:document.documentElement.scrollWidth,inner:innerWidth,client:document.documentElement.clientWidth})""")
                         check(strict_viewport(page3,width),f'200% {theme} {section} fits requested {width}: {metrics}')
                         check(labels_fit(page3),f'200% {theme} {section} {width} labels remain intact')
+                        if section=='settings':
+                            check(select_labels_fit(page3),f'200% {theme} {width} all native select labels fit')
                         if width==320:
                             page3.screenshot(path=str(out/f'remote-text200-{theme}-{section}-320-3x.png'),full_page=True)
             ctx3.close()

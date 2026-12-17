@@ -88,3 +88,7 @@ main,section,.sectionhead>*{min-width:0}.sectionhead h2{max-width:100%;overflow-
 input,select{min-width:0}.dot{flex:none}.mark{font-size:min(1.4375rem,32px)}
 .event-mark{width:1.5em;height:1.5em}
 @media(max-width:350px){h1{font-size:1.25rem}h2{font-size:1rem}.facts small{min-height:0}}
+
+/* Native single-line selects must retain readable selected labels at 200% text. */
+.select-field select{font-size:.875rem}
+#effects-description{margin:0 0 8px}
