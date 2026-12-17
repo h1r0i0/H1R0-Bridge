@@ -12,6 +12,7 @@ on:
       - 'remote/**'
       - 'tests/Bridge.Visual/**'
       - 'tools/browser_live_evidence.py'
+      - 'tools/browser_motion_evidence.py'
       - 'tools/package_visual_evidence.py'
       - 'docs/CLAUDE_VISUAL_REVIEW_005.md'
       - 'docs/PUBLIC_VISUAL_EXPORT.md'
@@ -49,6 +50,7 @@ jobs:
       - run: python -m pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
       - run: python tools/browser_live_evidence.py evidence/remote
+      - run: python tools/browser_motion_evidence.py evidence/remote
       - uses: actions/upload-artifact@v4
         if: always()
         with:
