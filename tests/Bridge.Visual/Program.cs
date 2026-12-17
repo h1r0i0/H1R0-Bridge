@@ -62,6 +62,12 @@ internal static class Program
                 var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
                 using var f=File.Create(Path.Combine(output,name+".png"));enc.Save(f);
             }
+            void CheckClientMargin(string label){
+                var shell=Named<Grid>("ShellRoot");var bounds=shell.TransformToAncestor(root).TransformBounds(new Rect(0,0,shell.ActualWidth,shell.ActualHeight));
+                Check(Math.Abs(root.ActualWidth-bounds.Right-12)<=1 && Math.Abs(bounds.Left-12)<=1,"client shell horizontal margin "+label);
+                var sc=Named<ScrollViewer>("ContentScroll");var sb=sc.TransformToAncestor(shell).TransformBounds(new Rect(0,0,sc.ActualWidth,sc.ActualHeight));
+                Check(sb.Right<=shell.ActualWidth+1,"content scroll stays inside shell "+label);
+            }
             void Snapshot(string name,bool bottom=false,double scale=1){
                 if(bottom)scroll.ScrollToEnd();else scroll.ScrollToHome();
                 Pump(w);
@@ -99,7 +105,8 @@ internal static class Program
             var field=Named<TextBox>("StartText");field.ApplyTemplate();Pump(w);
             Check(field.Template.FindName("FieldShell",field) is Border {CornerRadius.TopLeft:8},"rounded theme-aware text field");
             Snapshot("desktop-dark-theme");
-            Go("NavHome");Check(Status("HomeHealthStatus")=="Канал выключен"&&Status("HealthStatus").Contains("выключен")&&!Named<Button>("StopHealthButton").IsEnabled,"overview and tools reflect default disabled channel");Snapshot("desktop-dark-top");Snapshot("desktop-dark-top-render2x",false,2);
+            CheckClientMargin("wide");
+            Go("NavHome");Check(Status("HomeHealthStatus")=="Канал остановлен"&&Status("HealthStatus")=="Канал остановлен"&&!Named<Button>("StopHealthButton").IsEnabled,"overview and tools reflect default disabled channel");Snapshot("desktop-dark-top");Snapshot("desktop-dark-top-render2x",false,2);
             Click(Named<Button>("HomeChannelButton"));Check(Status("HomeHealthStatus").Contains("запущен"),"overview starts real local channel");Snapshot("desktop-home-channel-active");Click(Named<Button>("HomeChannelButton"));Check(Status("HomeHealthStatus").Contains("остановлен"),"overview stops real local channel");
             Go("NavTools");Snapshot("desktop-dark-tools",true);
             var scope=Named<ComboBox>("CaptureScope");scope.ApplyTemplate();Pump(w);
@@ -196,7 +203,7 @@ internal static class Program
             Snapshot("desktop-bindings",true);
             Click(Btn("Остановить всё"));Check(Status("ToolStatus").Contains("остановлена")&&Named<CheckBox>("HotkeyCheck").IsChecked!=true,"emergency stop state");
             Snapshot("desktop-stopped",true);
-            w.Width=500;w.Height=440;Pump(w);
+            w.Width=500;w.Height=440;Pump(w);CheckClientMargin("500 DIP");
             Go("NavHome");Snapshot("desktop-narrow-home");
             Go("NavTheme");Snapshot("desktop-narrow-theme-top");Snapshot("desktop-narrow-theme",true);
             Go("NavTools");Snapshot("desktop-narrow-tools-top");Snapshot("desktop-narrow-tools",true);
@@ -218,11 +225,14 @@ internal static class Program
             Go("NavTheme");
             Named<ComboBox>("MotionSelector").SelectedIndex=2;Pump(w);
             Named<ComboBox>("EffectsSelector").SelectedIndex=2;Pump(w);
-            Check(!w.DecorativeMotionEnabled&&Status("MotionStatus").Contains("отключено"),"explicit Off disables desktop decorative motion");
+            Check(!w.DecorativeMotionEnabled&&!w.ControlFeedbackEnabled&&w.ControlFeedbackDurationMs(false)==0&&Status("MotionStatus").Contains("отключено"),"explicit Off disables desktop decorative motion and feedback");
             Check(Named<System.Windows.Shapes.Ellipse>("HealthRing").Opacity==1,"Pulse intensity changes actual ring");
             Snapshot("desktop-motion-off",true);
             Named<ComboBox>("MotionSelector").SelectedIndex=1;Pump(w);
-            Check(!w.DecorativeMotionEnabled,"Reduced disables desktop decorative motion");
+            Check(!w.DecorativeMotionEnabled,"Reduced disables desktop spatial motion");
+            Check(w.ControlFeedbackEnabled==SystemParameters.ClientAreaAnimation && w.ControlFeedbackDurationMs(false)==(SystemParameters.ClientAreaAnimation?120:0),"Reduced uses bounded opacity feedback, respecting OS settings");
+            Check(!SystemParameters.ClientAreaAnimation||Status("MotionStatus").Contains("прозрачности"),"Reduced has distinct status");
+            Snapshot("desktop-motion-reduced",true);
             Named<ComboBox>("EffectsSelector").SelectedIndex=0;Pump(w);
             Check(Named<System.Windows.Shapes.Ellipse>("HealthRing").Opacity==.35,"Soft intensity changes actual ring");
             // CompositionTarget reports actual WPF render callbacks. No artificial frames.
