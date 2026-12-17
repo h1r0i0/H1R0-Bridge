@@ -121,7 +121,7 @@ def main(out):
                 expect(page.locator('html')).not_to_have_class('theme-switching')
                 values=page.evaluate("""() => {
                     const css=getComputedStyle(document.documentElement);
-                    const names=['bg','panel','fg','muted','accent','on','soft','danger'];
+                    const names=['bg','panel','fg','muted','accent','on','soft','danger','control-border','focus','danger-fill','danger-text'];
                     return Object.fromEntries(names.map(n=>[n,css.getPropertyValue('--'+n).trim()]));
                 }""")
                 def luminance(value):
@@ -131,11 +131,16 @@ def main(out):
                     lin=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in rgb]
                     return sum(a*b for a,b in zip(lin,(.2126,.7152,.0722)))
                 ratios[mode]={}
-                for foreground,background in [('fg','bg'),('fg','panel'),('muted','panel'),('muted','soft'),('on','accent'),('danger','soft'),('danger','panel')]:
+                for foreground,background in [('fg','bg'),('fg','panel'),('muted','panel'),('muted','soft'),('on','accent'),('danger','soft'),('danger','panel'),('danger-text','danger-fill')]:
                     a,b=sorted((luminance(values[foreground]),luminance(values[background])))
                     ratio=(b+.05)/(a+.05)
                     ratios[mode][foreground+'/'+background]=round(ratio,3)
                     check(ratio>=4.5,f'{mode} palette {foreground}/{background} contrast >=4.5')
+                for foreground,background in [('control-border','bg'),('control-border','panel'),('control-border','soft'),('focus','bg'),('focus','panel'),('danger-fill','panel')]:
+                    a,b=sorted((luminance(values[foreground]),luminance(values[background])))
+                    ratio=(b+.05)/(a+.05)
+                    ratios[mode][foreground+'/'+background]=round(ratio,3)
+                    check(ratio>=3,f'{mode} {foreground}/{background} control contrast >=3')
                 for width in (320,390,430):
                     page.set_viewport_size({'width':width,'height':844})
                     for section in ('home','settings','history'):

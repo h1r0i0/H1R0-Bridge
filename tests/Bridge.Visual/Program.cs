@@ -77,6 +77,12 @@ internal static class Program
                     contrastReport.Add($"{mode} {pair.Item1}/{pair.Item2} {ratio:F3}");
                     Check(ratio>=4.5,$"{mode} {pair.Item1}/{pair.Item2} palette contrast >=4.5");
                 }
+                foreach(var pair in new[]{("ControlBorder","Bg"),("ControlBorder","Surface"),("Focus","Bg"),("Focus","Surface"),("Danger","Bg"),("Danger","Surface")}){
+                    double a=L(((SolidColorBrush)w.Resources[pair.Item1]).Color),b=L(((SolidColorBrush)w.Resources[pair.Item2]).Color);
+                    double ratio=(Math.Max(a,b)+.05)/(Math.Min(a,b)+.05);
+                    contrastReport.Add($"{mode} {pair.Item1}/{pair.Item2} {ratio:F3}");
+                    Check(ratio>=3,$"{mode} {pair.Item1}/{pair.Item2} control contrast >=3");
+                }
             }
             CheckPalette("dark");
             var field=Named<TextBox>("StartText");field.ApplyTemplate();Pump(w);
