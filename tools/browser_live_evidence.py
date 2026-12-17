@@ -219,6 +219,29 @@ def main(out):
             check(all(frames[i]['theme']!=frames[i-1]['theme'] for i in range(1,len(frames))),'rapid theme toggles remain consistent')
             (out/'remote-theme-frame-trace.json').write_text(json.dumps({'scope':'Chromium CI requestAnimationFrame intervals; not device timing or contrast proof','samples':frames},indent=2),encoding='utf-8')
             check(not errors,'no JS errors after expiry and rapid theme changes')
+            # Actual keyboard focus and resolved animation properties for each
+            # explicit motion mode. These are browser CI samples, not device FPS.
+            tab('settings')
+            motion_samples=[]
+            for theme in ('dark','light'):
+                page.locator('#mode').select_option(theme)
+                expect(page.locator('html')).not_to_have_class('theme-switching')
+                page.locator('#tab-settings').focus()
+                page.keyboard.press('ArrowLeft')
+                check(page.locator('#tab-home').evaluate("el=>el.matches(':focus-visible')"),f'{theme} keyboard nav focus visible')
+                shot(f'remote-{theme}-keyboard-nav-focus')
+                page.locator('#tab-settings').click()
+                for mode in ('full','reduced','off'):
+                    page.locator('#motion').select_option(mode)
+                    sample=page.evaluate("""() => {
+                        const el=document.querySelector('#connect'),cs=getComputedStyle(el);
+                        return {mode:document.documentElement.dataset.motion,properties:cs.transitionProperty,durations:cs.transitionDuration,orbAnimation:getComputedStyle(document.querySelector('.orb')).animationName,revoke:getComputedStyle(document.querySelector('#revoke')).transitionDuration};
+                    }""")
+                    motion_samples.append(dict(sample,theme=theme))
+                    check(sample['revoke']=='0s',f'{theme} {mode} revoke instant')
+            (out/'remote-motion-modes.json').write_text(json.dumps({'scope':'Actual Chromium computed styles; not physical animation timing','samples':motion_samples},indent=2),encoding='utf-8')
+            page.locator('#motion').select_option('full')
+
             # Additional real Chromium rasterization at 3x and independent CSS text scaling.
             ctx3=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=3,color_scheme='dark',is_mobile=True,has_touch=True)
             page3=ctx3.new_page();page3.goto(f'http://127.0.0.1:{server.server_port}/')
