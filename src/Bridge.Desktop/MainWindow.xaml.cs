@@ -13,9 +13,11 @@ using System.Windows.Interop;
 
 namespace Bridge.Desktop;
 public enum BridgeThemeMode { Dark, Light, Schedule, System }
-public sealed record ThemeSettings(BridgeThemeMode Mode = BridgeThemeMode.Schedule, int Start = 480, int End = 1200)
+public enum BridgeMotionMode { Full, Reduced, Off }
+public enum BridgeVisualIntensity { Soft, Core, Pulse }
+public sealed record ThemeSettings(BridgeThemeMode Mode = BridgeThemeMode.Schedule, int Start = 480, int End = 1200, BridgeMotionMode Motion = BridgeMotionMode.Full, BridgeVisualIntensity Intensity = BridgeVisualIntensity.Core)
 {
-    public bool Valid => Enum.IsDefined(Mode) && Start is >= 0 and < 1440 && End is >= 0 and < 1440 && Start != End;
+    public bool Valid => Enum.IsDefined(Mode) && Enum.IsDefined(Motion) && Enum.IsDefined(Intensity) && Start is >= 0 and < 1440 && End is >= 0 and < 1440 && Start != End;
     public bool IsDark(int minute, bool systemDark) => Mode switch {
         BridgeThemeMode.Dark => true, BridgeThemeMode.Light => false, BridgeThemeMode.System => systemDark,
         _ => !(Start < End ? minute >= Start && minute < End : minute >= Start || minute < End)
@@ -49,7 +51,10 @@ public partial class MainWindow : Window
     {
         taskQueue = new ReadOnlyTaskQueue(gate);
         InitializeComponent();
-        SelectPage("home");
+        SelectPage("home",false);
+        SourceInitialized+=(_,_)=>ApplyNativeCaption(appliedDark==true);
+        SystemParameters.StaticPropertyChanged+=SystemMotionChanged;
+        Closed+=(_,_)=>{SystemParameters.StaticPropertyChanged-=SystemMotionChanged;CancelDecorativeMotion();};
         LoadBindings();
         Deactivated += (_,_)=>{if(recording!=null)CancelRecord();};
         Closed += async (_,_)=>{closing=true;operationGeneration++;StopHealthHost("Канал выключен");adbCancellation?.Cancel();raw?.Dispose();raw=null;recordTimeout?.Stop();await taskQueue.DisposeAsync();};
@@ -65,8 +70,9 @@ public partial class MainWindow : Window
     {
         if(sender is RadioButton {Tag:string page})SelectPage(page);
     }
-    private void SelectPage(string page)
+    private void SelectPage(string page,bool animate=true)
     {
+        bool changed=page switch {"home"=>HomePage.Visibility!=Visibility.Visible,"tools"=>ToolsPage.Visibility!=Visibility.Visible,"theme"=>ThemePage.Visibility!=Visibility.Visible,_=>HotkeysPage.Visibility!=Visibility.Visible};
         HomePage.Visibility=page=="home"?Visibility.Visible:Visibility.Collapsed;
         ThemePage.Visibility=page=="theme"?Visibility.Visible:Visibility.Collapsed;
         ToolsPage.Visibility=page=="tools"?Visibility.Visible:Visibility.Collapsed;
@@ -74,6 +80,7 @@ public partial class MainWindow : Window
         NavHome.IsChecked=page=="home";NavTheme.IsChecked=page=="theme";
         NavTools.IsChecked=page=="tools";NavHotkeys.IsChecked=page=="hotkeys";
         ContentScroll.ScrollToHome();
+        if(changed&&animate)AnimatePage(page switch {"home"=>HomePage,"tools"=>ToolsPage,"theme"=>ThemePage,_=>HotkeysPage});
     }
     private static string Format(int minute) => $"{minute / 60:00}:{minute % 60:00}";
     private static bool SystemDark() { try { return Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int v && v == 0; } catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; } }
@@ -83,7 +90,9 @@ public partial class MainWindow : Window
         if (appliedDark != dark) {
             Resources.MergedDictionaries[0]=new ResourceDictionary { Source=new Uri(dark?"/Bridge.Desktop;component/Tokens.xaml":"/Bridge.Desktop;component/Tokens.Light.xaml",UriKind.Relative) };
             appliedDark = dark;
+            ApplyNativeCaption(dark);
         }
+        ApplyMotionPreferences();
         ModeDark.IsChecked=settings.Mode==BridgeThemeMode.Dark;
         ModeLight.IsChecked=settings.Mode==BridgeThemeMode.Light;
         ModeSchedule.IsChecked=settings.Mode==BridgeThemeMode.Schedule;
@@ -111,17 +120,17 @@ public partial class MainWindow : Window
     private void SaveSchedule(object sender, RoutedEventArgs e)
     {
         if (!TimeOnly.TryParseExact(StartText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) || !TimeOnly.TryParseExact(EndText.Text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || start == end) { MessageText.Text = "Введите разные значения времени в формате ЧЧ:ММ."; return; }
-        Persist(new(BridgeThemeMode.Schedule, start.Hour * 60 + start.Minute, end.Hour * 60 + end.Minute));
+        Persist(settings with {Mode=BridgeThemeMode.Schedule,Start=start.Hour*60+start.Minute,End=end.Hour*60+end.Minute});
     }
-    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); ClearDiagnosticCard(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true){StopHealthHost("Канал остановлен в игровом режиме");adbCancellation?.Cancel();} if(StartHealthButton!=null)StartHealthButton.IsEnabled=GamingCheck.IsChecked!=true&&healthHost==null; if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(CaptureButton!=null){CaptureButton.IsEnabled=GamingCheck.IsChecked!=true;CaptureButton.ToolTip=GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме.":"Локальный снимок с вашим подтверждением";} if(CaptureScope!=null)CaptureScope.IsEnabled=GamingCheck.IsChecked!=true; if(ToolStatus != null) ToolStatus.Text = GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме. Разрешения отозваны.":"Разрешения отозваны при смене игрового режима."; }
+    private void GamingChanged(object sender, RoutedEventArgs e) { operationGeneration++; taskQueue.CancelAll(); ClearDiagnosticCard(); SetBusy(false); CancelDecorativeMotion(); gate.SetGaming(GamingCheck.IsChecked == true); if(GamingCheck.IsChecked==true){StopHealthHost("Канал остановлен в игровом режиме");adbCancellation?.Cancel();} if(StartHealthButton!=null)StartHealthButton.IsEnabled=GamingCheck.IsChecked!=true&&healthHost==null; if(GamingCheck.IsChecked==true && HotkeyCheck!=null) HotkeyCheck.IsChecked=false; if(CaptureButton!=null){CaptureButton.IsEnabled=GamingCheck.IsChecked!=true;CaptureButton.ToolTip=GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме.":"Локальный снимок с вашим подтверждением";} if(CaptureScope!=null)CaptureScope.IsEnabled=GamingCheck.IsChecked!=true; if(ToolStatus != null) ToolStatus.Text = GamingCheck.IsChecked==true?"Захват заблокирован в игровом режиме. Разрешения отозваны.":"Разрешения отозваны при смене игрового режима."; }
     private void StopLocal(object sender, RoutedEventArgs e)
     {
-        operationGeneration++; taskQueue.CancelAll(); ClearDiagnosticCard(); StopHealthHost("Канал остановлен"); adbCancellation?.Cancel();
+        operationGeneration++; taskQueue.CancelAll(); ClearDiagnosticCard(); SetBusy(false); CancelDecorativeMotion(); StopHealthHost("Канал остановлен"); adbCancellation?.Cancel();
         inputGeneration++;
         if(HotkeyCheck.IsChecked==true) HotkeyCheck.IsChecked=false;
         else { raw?.Dispose(); raw=null; CancelRecord(); }
         ToolStatus.Text = "Локальная сессия остановлена; наблюдение отключено.";
-        SelectPage("tools");
+        SelectPage("tools",false);
     }
     private void StartHealth(object sender,RoutedEventArgs e)
     {
@@ -130,7 +139,7 @@ public partial class MainWindow : Window
         healthHost=host;
         HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;EndpointActions.Visibility=Visibility.Visible;RevealEndpointButton.Content="Показать адрес";EndpointFeedback.Text="";
         HealthStatus.Text="Локальный канал запущен. Только проверка связи.";
-        HomeHealthStatus.Text=HealthStatus.Text;
+        HomeHealthStatus.Text=HealthStatus.Text; SetHealthVisual(true);
         StartHealthButton.IsEnabled=false;StopHealthButton.IsEnabled=true;
         _=ObserveHealthAsync(host);
     }
@@ -153,7 +162,7 @@ public partial class MainWindow : Window
         var host=healthHost;healthHost=null;
         if(host!=null)_=host.StopAsync(); // observer also awaits and handles the same stop task
         if(HealthStatus==null)return;
-        HealthStatus.Text=status;HomeHealthStatus.Text=status;HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;EndpointActions.Visibility=Visibility.Collapsed;EndpointFeedback.Text="";RevealEndpointButton.Content="Показать адрес";
+        HealthStatus.Text=status;HomeHealthStatus.Text=status;SetHealthVisual(false);HealthEndpoint.Text="";HealthEndpoint.Visibility=Visibility.Collapsed;EndpointActions.Visibility=Visibility.Collapsed;EndpointFeedback.Text="";RevealEndpointButton.Content="Показать адрес";
         StartHealthButton.IsEnabled=!closing&&GamingCheck.IsChecked!=true;
         StopHealthButton.IsEnabled=false;
     }
@@ -183,6 +192,7 @@ public partial class MainWindow : Window
         long generation=++operationGeneration;
         long lease=gate.GrantLocalLease(Permission.Diagnostics, TimeSpan.FromSeconds(15));
         diagnosticBusy=true;
+        SetBusy(true);
         ClearDiagnosticCard();
         ToolStatus.Text="Получение локальной диагностики...";
         try {
@@ -195,7 +205,7 @@ public partial class MainWindow : Window
                         DiagnosticOs.Text=data.Os;DiagnosticArch.Text=data.Architecture.ToString();DiagnosticCpu.Text=data.LogicalProcessors.ToString(CultureInfo.InvariantCulture);
                         DiagnosticCard.Visibility=Visibility.Visible;ToolStatus.Text="Диагностика завершена.";
                     }else ToolStatus.Text="Диагностика не выполнена: "+result.Status;
-                } finally { diagnosticBusy=false; }
+                } finally { diagnosticBusy=false; SetBusy(false); }
             }).Task.ConfigureAwait(false);
         } catch(OperationCanceledException) when(Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) {
             // The window dispatcher is no longer able to accept UI work.
@@ -241,13 +251,13 @@ public partial class MainWindow : Window
         if(MessageBox.Show(this,"Запустить выбранный adb.exe с командой devices -l? Может запуститься локальный ADB-сервер. Используйте только доверенный файл из Platform Tools.","H1R0 Bridge",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         if(closing||diagnosticBusy||GamingCheck.IsChecked==true||adbCancellation!=null)return;
         long generation=++operationGeneration;
-        using var cancel=new CancellationTokenSource();adbCancellation=cancel;AdbButton.IsEnabled=false;
+        using var cancel=new CancellationTokenSource();adbCancellation=cancel;AdbButton.IsEnabled=false;SetBusy(true);
         ClearDiagnosticCard();
         long lease=gate.GrantLocalLease(Permission.Adb,TimeSpan.FromSeconds(15));
         try{ToolStatus.Text="Чтение списка ADB...";var result=await AdbDiagnostics.ListDevices(picker.FileName,cancel.Token);if(!closing&&generation==operationGeneration&&gate.AllowsLease(Permission.Adb,lease)&&!cancel.IsCancellationRequested)ToolStatus.Text=result;}
         catch(OperationCanceledException){if(!closing&&generation==operationGeneration)ToolStatus.Text="ADB: отменено или истёк таймаут.";}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){if(!closing&&generation==operationGeneration)ToolStatus.Text="Не удалось получить список ADB. Проверьте Platform Tools.";}
-        finally{gate.StopLease(lease);adbCancellation=null;if(!closing)AdbButton.IsEnabled=true;}
+        finally{gate.StopLease(lease);adbCancellation=null;if(!closing){AdbButton.IsEnabled=true;SetBusy(false);}}
     }
     private void HotkeysChanged(object sender,RoutedEventArgs e)
     {
@@ -300,25 +310,29 @@ public partial class MainWindow : Window
             if(scan is >=0x3B and <=0x44)return $"F{scan-0x3A}";
             if(scan==0x57)return "F11";if(scan==0x58)return "F12";
         }
-        return key.Length==5&&key[0]=='K'?$"Клавиша {key.Substring(1,2)} ({key[4]})":"Неизвестная клавиша";
+        return "Другая клавиша";
     }
     private void RenderBindingRows()
     {
         BindingRows.Children.Clear();
         foreach(var action in new[]{"show","diagnostics","stop"}){
             if(!current.TryGetValue(action,out var keys))continue;
-            var row=new StackPanel{Margin=new Thickness(0,6,0,4)};
+            var row=new StackPanel{Margin=new Thickness(0)};
             var label=new TextBlock{Text=action switch {"show"=>"Вызов окна","diagnostics"=>"Диагностика",_=>"Аварийная остановка"},FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,5)};
             row.Children.Add(label);
             var caps=new WrapPanel();
+            bool first=true;
             foreach(var key in keys){
+                var group=new StackPanel{Orientation=Orientation.Horizontal};
+                if(!first){var plus=new TextBlock{Text="+",FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,5,5)};plus.SetResourceReference(TextBlock.ForegroundProperty,"Muted");group.Children.Add(plus);}first=false;
                 var cap=new Border{CornerRadius=new CornerRadius(6),BorderThickness=new Thickness(1),Padding=new Thickness(7,4,7,4),Margin=new Thickness(0,0,5,5)};
                 cap.SetResourceReference(Border.BackgroundProperty,"Bg");cap.SetResourceReference(Border.BorderBrushProperty,"ControlBorder");
                 var value=new TextBlock{Text=KeyLabel(key),FontSize=12,FontWeight=FontWeights.Medium,TextWrapping=TextWrapping.NoWrap};
                 value.SetResourceReference(TextBlock.ForegroundProperty,"Fg");
-                cap.Child=value;caps.Children.Add(cap);
+                System.Windows.Documents.Typography.SetNumeralAlignment(value,FontNumeralAlignment.Tabular);
+                cap.Child=value;group.Children.Add(cap);caps.Children.Add(group);
             }
-            row.Children.Add(caps);BindingRows.Children.Add(row);
+            row.Children.Add(caps);var card=new Border{Child=row,CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(1),Padding=new Thickness(10),Margin=new Thickness(0,0,0,12)};card.SetResourceReference(Border.BorderBrushProperty,"Outline");card.SetResourceReference(Border.BackgroundProperty,"Soft");BindingRows.Children.Add(card);
         }
     }
     private void ShowBindings(){RenderBindingRows();HotkeyStatus.Text=raw!=null?"Наблюдение включено.":"Наблюдение выключено.";}
